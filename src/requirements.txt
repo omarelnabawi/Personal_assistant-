@@ -6,7 +6,10 @@ langchain-tavily==0.2.14
 langgraph==1.2.11
 pydantic==2.13.5
 pydantic-settings==2.15.0
-#================STT================
+#================Voice================
 sounddevice==0.5.5
 numpy==2.4.6
 soundfile==0.13.1
+pygame==2.6.1
+fastapi 
+uvicorn
