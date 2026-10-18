@@ -16,12 +16,14 @@ class Settings(BaseSettings):
     local_user: str 
     tavily_api_key: SecretStr
     GROQ_VOICE_MODEL:str
+    GROQ_SOUND_SPEECH_MODEL:str
 
-    model_config = SettingsConfigDict(env_file=".env",ignore_extra=True)
+    model_config = SettingsConfigDict(env_file=".env",extra="ignore")
 
     @property
     def fallback_models_list(self) -> list[str]:
         return [m.strip() for m in self.GROQ_FALLBACK_MODELS.split(",")]
+    
 
 def get_settings():
     return Settings()
