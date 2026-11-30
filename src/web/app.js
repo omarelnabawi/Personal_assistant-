@@ -57,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // -------------------------------------------------------------------------
     let isRecordingAudio = false;
     let isCallActive = false;
+    let isMicMuted = false;
     let recognition = null;
     let synth = window.speechSynthesis;
     let audioCtx = null;
@@ -120,9 +121,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 chatInput.value = transcript;
             }
 
-            if (event.results[0].isFinal) {
+            // C-05: check the last result, not the first, when using interim results.
+            const lastResult = event.results[event.results.length - 1];
+            if (lastResult && lastResult.isFinal) {
                 if (isCallActive) {
-                    handleVoiceCallInput(transcript);
+                    if (!isMicMuted) handleVoiceCallInput(transcript);
                 } else if (isRecordingAudio) {
                     stopAudioRecording(transcript);
                 }
@@ -218,6 +221,27 @@ document.addEventListener('DOMContentLoaded', () => {
     closeCallBtn.addEventListener('click', endVoiceCall);
     endCallBtn.addEventListener('click', endVoiceCall);
 
+    // B-13: mute button now actually controls the microphone.
+    muteMicBtn.addEventListener('click', () => {
+        isMicMuted = !isMicMuted;
+        muteMicBtn.classList.toggle('muted', isMicMuted);
+        muteMicBtn.title = isMicMuted ? 'إلغاء كتم الصوت' : 'كتم الصوت';
+        muteMicBtn.innerHTML = isMicMuted
+            ? '<i class="fa-solid fa-microphone-slash"></i>'
+            : '<i class="fa-solid fa-microphone"></i>';
+
+        if (isMicMuted) {
+            if (recognition) {
+                try { recognition.stop(); } catch (e) {}
+            }
+            if (isCallActive) {
+                voiceCallStatus.textContent = "الميك مكتوم...";
+            }
+        } else if (isCallActive) {
+            listenVoiceCallTurn();
+        }
+    });
+
     function openVoiceCall() {
         isCallActive = true;
         voiceCallOverlay.classList.remove('hidden');
@@ -242,6 +266,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function listenVoiceCallTurn() {
         if (!isCallActive) return;
+        if (isMicMuted) {
+            voiceCallStatus.textContent = "الميك مكتوم...";
+            return;
+        }
         setVoiceCallState('listening');
         if (recognition) {
             try { recognition.start(); } catch (e) {}

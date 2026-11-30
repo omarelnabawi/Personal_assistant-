@@ -1,16 +1,15 @@
 from groq import Groq
 from pathlib import Path
-import pygame
 import soundfile as sf
 import sounddevice as sd
 
 #-----------------------------------
 
-from helper import get_settings,logger
+from helper import get_settings, logger
 
 #-----------------------------------
 
-settings=get_settings()
+settings = get_settings()
 
 #-----------------------------------
 
@@ -22,29 +21,31 @@ def audio_to_speech(folder_path: Path,
                     voice="abdullah",
                     stage="Voice Speech"
                     ):
-    
-    
-    
-    wav_name=f"recording{i}_response.wav"
+    wav_name = f"recording{i}_response.wav"
     speech_file_path = folder_path / wav_name
 
-    client=Groq(api_key=settings.GROQ_API_KEY.get_secret_value())
+    client = Groq(api_key=settings.GROQ_API_KEY.get_secret_value())
 
     response = client.audio.speech.create(
-    model=model_name,
-    voice=voice,
-    response_format="wav",
-    input=prompt,
-
+        model=model_name,
+        voice=voice,
+        response_format="wav",
+        input=prompt,
     )
     response.write_to_file(speech_file_path)
-    data,sample_rate=sf.read(speech_file_path)
-    sd.play(data,samplerate=sample_rate)
+    data, sample_rate = sf.read(speech_file_path)
+    sd.play(data, samplerate=sample_rate)
     sd.wait()
     logger.info(f"[{stage}] Stage Run successfuly : {model_name} (Groq) ✅")
-    #logger.debug(f"x_groq['id']:\n**{transcription.x_groq}**")
-    
+
     return response
 
+
 if __name__ == "__main__":
-    audio_to_speech(prompt="انا اسمى عمر أشرف محمد النبوي ")
+    folder = Path(__file__).resolve().parent.parent / "data" / "chats_sounds" / "manual"
+    folder.mkdir(parents=True, exist_ok=True)
+    audio_to_speech(
+        folder_path=folder,
+        prompt="انا اسمى عمر أشرف محمد النبوي ",
+        i=1,
+    )

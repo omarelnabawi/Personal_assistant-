@@ -765,6 +765,11 @@ input:checked + .slider:before {
     background: rgba(255, 255, 255, 0.2);
 }
 
+.mute-btn.muted {
+    background: var(--color-danger);
+    color: #fff;
+}
+
 .end-call-btn {
     background: var(--color-danger);
     color: #fff;

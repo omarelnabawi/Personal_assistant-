@@ -1,2 +1,2 @@
-from .model_router import get_working_chat,get_working_chat_structured
+from .model_router import get_working_chat, get_working_chat_structured, extract_text
 from .data_controller import deep_merge_personal_info

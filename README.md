@@ -11,7 +11,7 @@
 | Area | `main` (before) | `V_0.1` (now) |
 |---|---|---|
 | **Conversation** | Stateless — every call to the model is independent, no memory of previous questions | Stateful — built as a **LangGraph** graph (`agent/`) that carries full conversation history across turns |
-| **Long conversations** | No handling — full history sent every time, cost grows without limit | **Automatic summarization** (`summarize_if_needed`) once `MAX_MESSAGES` is exceeded, keeping the last `KEEP_RECENT` messages verbatim and protecting system messages from being summarized away |
+| **Long conversations** | No handling — full history sent every time, cost grows without limit | **Automatic summarization** (`summarize_if_needed`) once the conversational backlog exceeds `MAX_MESSAGES`. Older turns are merged into **one rolling summary**, the last `KEEP_RECENT` messages stay verbatim, and the summary is injected before recent turns so message order stays chronological and context stays bounded |
 | **User memory** | None — the assistant knows nothing about the user between sessions | **Persistent long-term memory** (`memory/`): a structured `PersonalInfo` profile per user, extracted at the end of each session and **deep-merged** into their stored record, then re-injected at the start of the next session |
 | **User identity** | None — no concept of "who is asking" | Local **UUID-based identity** (`identity.py`), generated once per installation and reused across runs; optional stored display name |
 | **Model output** | Plain text only | Two modes: plain text (`get_working_chat`) for conversation, and **guaranteed-schema structured output** (`get_working_chat_structured`, via `method="json_schema"`) for memory extraction |
@@ -29,15 +29,16 @@ A resilient, memory-enabled Python AI Agent built with **LangGraph**, **LangChai
 - **Multi-Tier Model Routing (`controllers/model_router.py`)**
   - **Primary Provider (Groq)**: Iterates through a fallback sequence of models (`openai/gpt-oss-20b` → `qwen3-32b` → `openai/gpt-oss-120b`) on rate limits, API failures, or bad requests.
   - **Secondary External Provider (Gemini)**: Falls back to `gemini-2.5-flash` via Google's OpenAI-compatible endpoint if every Groq model fails.
-  - **Reasoning Control**: Uses `reasoning_effort="low"` and `reasoning_format="hidden"` to keep responses concise and prevent reasoning-token exhaustion on complex queries.
+  - **Reasoning Control**: Uses `reasoning_effort="low"` and `reasoning_format="hidden"` on both the chat and structured-output paths to keep responses concise and prevent reasoning-token exhaustion on complex queries.
+  - **Timeouts**: model calls use `MODEL_REQUEST_TIMEOUT` (default 60s) so one stuck provider cannot block the whole server.
   - **Two invocation modes**: `get_working_chat()` for plain conversational replies, and `get_working_chat_structured()` for guaranteed-schema JSON output (via `method="json_schema"`).
 
 - **Conversational Agent (`agent/`)** — built as a **LangGraph** state machine:
-  - `state.py` — `AgentState`, extending `MessagesState`, holds the full running conversation.
+  - `state.py` — `AgentState`, extending `MessagesState`, holds the running conversation plus the rolling summary text.
   - `nodes.py` — two nodes:
-    - `summarize_if_needed`: once the conversation exceeds `MAX_MESSAGES`, older messages are condensed into a single summary while the last `KEEP_RECENT` messages are kept verbatim. System messages (language rules, injected personal context) are excluded from summarization so they never get lost.
+    - `summarize_if_needed`: once the conversational backlog exceeds `MAX_MESSAGES`, older turns are merged into a single rolling summary while the last `KEEP_RECENT` messages are kept verbatim. The summary is stored outside the message list and injected before recent turns, so context stays bounded and chronological. System messages (language rules, injected personal context) are never summarised.
     - `call_model`: sends the current state to the model router and appends the reply.
-  - `graph.py` — wires the flow: `START → summarize → call_model → END`.
+  - `graph.py` — wires the flow: `START → summarize → call_model ⇄ tools → END`.
 
 - **Long-Term Memory (`memory/`)**
   - `identity.py` — generates and persists a local **UUID** per installation (`get_or_create_user_id`), with an optional stored display name (`get_or_ask_name`). Designed to be swapped later for real auth (e.g. Google Sign-In) without touching the rest of the app.
@@ -63,38 +64,55 @@ Personal_assistant-/
 │
 ├── src/
 │   ├── agent/
-│   │   ├── state.py            # AgentState (LangGraph MessagesState)
+│   │   ├── state.py            # AgentState (LangGraph MessagesState + summary)
 │   │   ├── nodes.py             # summarize_if_needed, call_model
-│   │   └── graph.py             # START → summarize → call_model → END
+│   │   └── graph.py             # START → summarize → call_model ⇄ tools → END
 │   │
 │   ├── controllers/
-│   │   └── model_router.py      # Groq/Gemini fallback + structured output
+│   │   ├── model_router.py      # Groq/Gemini fallback + structured output + text normalisation
+│   │   └── data_controller.py   # deep merge of extracted profile fields
 │   │
 │   ├── memory/
-│   │   ├── identity.py          # local UUID + display name
+│   │   ├── identity.py          # local UUID + optional display name
 │   │   ├── store.py             # per-user JSON read/write
-│   │   └── extractor.py         # extraction + deep-merge into personal_info
+│   │   └── extractor.py         # best-effort extraction + deep-merge into personal_info
 │   │
 │   ├── models/
 │   │   ├── schema/
-│   │   │   └── personal_info.py # Pydantic schema for long-term memory
-│   │   ├── system_prompt.py     # Configurable System Prompt builder
+│   │   │   └── personal_info_sehema.py  # Pydantic schema for long-term memory
 │   │   └── __init__.py
+│   │
+│   ├── prompt/
+│   │   └── system_prompt.py     # voice-first system prompt builder
+│   │
+│   ├── tools/
+│   │   ├── search_tools.py      # tavily_search
+│   │   └── device_control.py    # whitelisted app launch + data/ file read
+│   │
+│   ├── voice/
+│   │   ├── STT.py               # record → Groq Whisper transcript
+│   │   ├── TTS.py               # Groq speech → playback
+│   │   └── VAD.py               # RMS microphone monitor (manual helper)
 │   │
 │   ├── helper/
 │   │   ├── config.py            # Pydantic BaseSettings and env parser
-│   │   └── __init__.py
+│   │   └── logger.py            # central logger
 │   │
-│   ├── data/
+│   ├── web/                     # browser UI (text chat, Web-Speech voice)
+│   ├── data/                    # git-ignored runtime data
 │   │   ├── local_user.json      # this installation's user_id
-│   │   └── users/
-│   │       └── <user_id>.json   # per-user profile + personal_info
+│   │   ├── users/
+│   │   │   └── <user_id>.json   # per-user profile + personal_info
+│   │   └── chats_sounds/        # voice recordings per session
 │   │
 │   ├── .env                     # Environment keys (Git-ignored)
 │   ├── .env.example             # Example configuration template
-│   ├── app.py                   # Application execution entry point
+│   ├── app.py                   # CLI entry point (text + optional voice)
+│   ├── server.py                # FastAPI entry point (/chat, /new_chat + web UI)
 │   └── requirements.txt         # Project dependencies
 │
+├── tests/                       # unittest suite (run: python -m unittest discover -s tests)
+├── docs/                        # audit / design notes
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -195,15 +213,26 @@ GROQ_API_KEY=
 GOOGLE_API_KEY=
 GROQ_FALLBACK_MODELS=openai/gpt-oss-20b,qwen3-32b,openai/gpt-oss-120b
 GEMINI_FALLBACK_MODEL=gemini-2.5-flash
-GROQ_TEMPERATURE=0.4
-GROQ_MAX_TOKENS=2500
-MAX_MESSAGES=10
+Model_TEMPERATURE=0.4
+Model_MAX_TOKENS=2500
+Model_TOP_P=1.0
+Model_FREQUENCY_PENALTY=0.0
+Model_PRESENCE_PENALTY=0.0
+MAX_MESSAGES=5
 KEEP_RECENT=3
+local_user="local"
+tavily_api_key=
+GROQ_VOICE_MODEL=whisper-large-v3
+GROQ_SOUND_SPEECH_MODEL=canopylabs/orpheus-arabic-saudi
+MODEL_REQUEST_TIMEOUT=60
 ```
 
 ---
 
 ## 🚀 Usage Example
+
+### CLI (text, with optional voice)
+
 ```bash
 python src/app.py
 ```

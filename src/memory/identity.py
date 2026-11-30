@@ -2,13 +2,12 @@
 import uuid
 import json
 from pathlib import Path
+from typing import Callable
 
 #-------------------------------
 
-from memory import get_user_info, save_user_info
-#from helper import get_settings
 from memory.store import get_user_info, save_user_info
-#settings = get_settings()
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 CONFIG_FILE = BASE_DIR / "data" / "local_user.json"
 
@@ -19,7 +18,6 @@ def get_or_create_user_id() -> str:
         with open(CONFIG_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
         if "user_id" in data:
-            #print("user_id: ",data["user_id"])
             return data["user_id"]
 
     new_id = str(uuid.uuid4())
@@ -28,13 +26,30 @@ def get_or_create_user_id() -> str:
         json.dump({"user_id": new_id}, f)
     return new_id
 
-def get_or_ask_name(user_id: str) -> str:
+
+def get_or_ask_name(user_id: str, prompt: Callable[[str], str] | None = None) -> str:
+    """Return the stored display name, optionally asking for it once.
+
+    ``prompt=None`` guarantees no stdin access, which is what the server and
+    any non-interactive entry point need (B-11).
+    """
     record = get_user_info(user_id)
 
     if record.get("name"):
         return record["name"]
 
-    name = input("Hello , what is your full name  ")
+    if prompt is None:
+        return ""
+
+    try:
+        name = prompt("Hello , what is your full name  ")
+    except (EOFError, KeyboardInterrupt):
+        return ""
+
+    name = (name or "").strip()
+    if not name:
+        return ""
+
     record["name"] = name
     save_user_info(user_id, record)
     return name

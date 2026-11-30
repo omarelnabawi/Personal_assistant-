@@ -25,7 +25,11 @@ def record_and_transcribe(folder_path: Path,
     with sd.InputStream(samplerate=sample_rate, channels=1, callback=callback):
         input("اضغط Enter لبدء ايقاف التسجيل...")
 
-    full_recording = np.concatenate(recorded_chunks)
+    full_recording = np.concatenate(recorded_chunks) if recorded_chunks else np.empty(0, dtype=np.float32)
+
+    if full_recording.size == 0:
+        logger.warning(f"[{stage}] No audio was captured")
+        return ""
 
     wav_name=f"recording{i}_user.wav"
     wav_path = folder_path / wav_name
@@ -38,7 +42,7 @@ def record_and_transcribe(folder_path: Path,
             model=model_name,
         )
     logger.info(f"[{stage}] Model Run successfuly : {model_name} (Groq) ✅")
-    logger.debug(f"x_groq['id']:\n**{transcription.x_groq}**")
+    logger.debug(f"x_groq['id']:\n**{getattr(transcription, 'x_groq', None)}**")
 
     #print(transcription)
     #print(type(transcription))
