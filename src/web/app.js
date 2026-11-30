@@ -29,9 +29,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const voiceCallStatus = document.getElementById('voiceCallStatus');
     const voiceCallSubtitle = document.getElementById('voiceCallSubtitle');
 
-    // HITL Banner
+    // Backend-driven confirmation card
     const hitlBanner = document.getElementById('hitlBanner');
+    const hitlTitle = document.getElementById('hitlTitle');
     const hitlDescription = document.getElementById('hitlDescription');
+    const hitlMeta = document.getElementById('hitlMeta');
+    const hitlWarning = document.getElementById('hitlWarning');
+    const hitlPreview = document.getElementById('hitlPreview');
+    const hitlPreviewNotice = document.getElementById('hitlPreviewNotice');
+    const hitlExpiry = document.getElementById('hitlExpiry');
     const btnHitlApprove = document.getElementById('btnHitlApprove');
     const btnHitlDeny = document.getElementById('btnHitlDeny');
 
@@ -42,10 +48,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
     const sidebar = document.getElementById('sidebar');
 
-    // Guardrail Toggles
+    // Guardrail Toggles (functional permission switches, FR-034/FR-035)
     const toggleAutoWrite = document.getElementById('toggleAutoWrite');
     const toggleAutoDelete = document.getElementById('toggleAutoDelete');
-    const toggleAutoApps = document.getElementById('toggleAutoApps');
 
     // -------------------------------------------------------------------------
     // State & Audio Setup
@@ -56,11 +61,19 @@ document.addEventListener('DOMContentLoaded', () => {
     let synth = window.speechSynthesis;
     let audioCtx = null;
 
-    const permissions = {
-        autoWrite: false,
-        autoDelete: false,
-        autoApps: true
+    // Session permission settings (FR-034/FR-035): sent as `settings` with
+    // every /chat request, applied server-side before the agent runs, and
+    // reset to defaults (both allowed) by New Chat or by an omitted field.
+    // These toggles never bypass the backend confirmation flow.
+    const sessionSettings = {
+        allow_create: true,
+        allow_delete: true
     };
+
+    const CONFIRMATION_STORAGE_KEY = 'pendingConfirmations.v1';
+    let pendingConfirmations = [];
+    let activeConfirmation = null;
+    let confirmationTimer = null;
 
     // Audio chime generator for acoustic feedback
     function playChime(freq = 520, type = 'sine', duration = 0.15) {
@@ -249,36 +262,31 @@ document.addEventListener('DOMContentLoaded', () => {
     async function handleVoiceCallInput(userSpeech) {
         if (!userSpeech || !userSpeech.trim()) return;
 
-        // Log to chat in background
+        // Spoken input is a normal chat turn. A spoken "yes" never confirms a
+        // destructive action; only a click or typed CLI confirmation does.
         appendMessage('user', userSpeech);
         setVoiceCallState('speaking');
-
-        // Check HITL for modifying actions
-        const lower = userSpeech.toLowerCase();
-        if ((lower.includes('احفظ') || lower.includes('اكتب') || lower.includes('write')) && !permissions.autoWrite) {
-            const approved = await triggerHitlPrompt("إنشاء ملف جديد وكتابة ملاحظة");
-            if (!approved) {
-                const rejectReply = "تم إلغاء العملية ولم يتم إنشاء أي ملف حفاظاً على أمان النظام.";
-                voiceCallSubtitle.textContent = `"${rejectReply}"`;
-                speakText(rejectReply, () => {
-                    if (isCallActive) listenVoiceCallTurn();
-                });
-                return;
-            }
-        }
-
-        // رد الـ agent الحقيقي
         voiceCallStatus.textContent = "جاري التفكير...";
-        const reply = await askAgent(userSpeech);
 
-        // لو المستخدم أنهى المكالمة أثناء الانتظار، منكمّلش
+        const result = await askAgent(userSpeech);
         if (!isCallActive) return;
 
         setVoiceCallState('speaking');
-        appendMessage('assistant', reply);
-        voiceCallSubtitle.textContent = `"${reply}"`;
+        appendMessage('assistant', result.reply);
+        voiceCallSubtitle.textContent = `"${result.reply}"`;
 
-        speakText(reply, () => {
+        const needsConfirmation = result.pending_actions && result.pending_actions.length > 0;
+        if (needsConfirmation) {
+            renderConfirmationQueue(result.pending_actions);
+            const notice = "العملية تحتاج تأكيدًا صريحًا على الشاشة. القول الشفهي لا يكفي.";
+            voiceCallSubtitle.textContent = `"${notice}"`;
+            speakText(notice, () => {
+                if (isCallActive) listenVoiceCallTurn();
+            });
+            return;
+        }
+
+        speakText(result.reply, () => {
             if (isCallActive) listenVoiceCallTurn();
         });
     }
@@ -307,38 +315,37 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch('/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ message: text })
+                body: JSON.stringify({ message: text, settings: sessionSettings })
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
-            return data.reply;
+            return {
+                reply: data.reply,
+                pending_actions: Array.isArray(data.pending_actions) ? data.pending_actions : []
+            };
         } catch (err) {
             console.error('Agent request failed:', err);
-            return "تعذّر الوصول للمساعد. تأكد إن السيرفر شغال وحاول تاني.";
+            return {
+                reply: "تعذّر الوصول للمساعد. تأكد إن السيرفر شغال وحاول تاني.",
+                pending_actions: []
+            };
         }
     }
 
     async function sendMessage(text) {
         appendMessage('user', text);
 
-        // Check HITL if user wants to write/delete
-        const lower = text.toLowerCase();
-        if ((lower.includes('احفظ') || lower.includes('اكتب') || lower.includes('write')) && !permissions.autoWrite) {
-            const approved = await triggerHitlPrompt(`كتابة نص جديد في الملف: "${text}"`);
-            if (!approved) {
-                appendMessage('assistant', "تم رفض العملية بناءً على إعدادات الأمان الخاصة بك (HITL). لم يتم كتابة أي شيء.");
-                speakText("تم رفض العملية بناءً على إعدادات الأمان الخاصة بك.");
-                return;
-            }
-        }
-
-        // رد الـ agent الحقيقي (مع فقاعة انتظار لحد ما يرد)
+        // The backend decides whether a destructive action is pending. The
+        // client never infers confirmation from keywords or spoken input.
         const thinkingRow = appendMessage('assistant', '...');
-        const reply = await askAgent(text);
+        const result = await askAgent(text);
         thinkingRow.remove();
 
-        appendMessage('assistant', reply);
-        speakText(reply);
+        appendMessage('assistant', result.reply);
+        if (result.pending_actions.length > 0) {
+            renderConfirmationQueue(result.pending_actions);
+        }
+        speakText(result.reply);
     }
 
     function appendMessage(role, content) {
@@ -370,42 +377,171 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // -------------------------------------------------------------------------
-    // Human-in-the-Loop (HITL) Guardrail
+    // Backend-driven confirmation card
     // -------------------------------------------------------------------------
-    let pendingApprovalResolver = null;
-
-    function triggerHitlPrompt(desc) {
-        hitlDescription.textContent = `العملية: ${desc}`;
-        hitlBanner.classList.remove('hidden');
-        playChime(350, 'sawtooth', 0.2);
-
-        return new Promise((resolve) => {
-            pendingApprovalResolver = resolve;
-        });
+    // Confirmation tokens are capability secrets and are memory-only.  A page
+    // refresh intentionally loses the card; the user must re-request the
+    // operation.  The legacy key is purged so older builds cannot leave a token
+    // behind in sessionStorage.
+    function clearLegacyStoredConfirmations() {
+        try { sessionStorage.removeItem(CONFIRMATION_STORAGE_KEY); } catch (err) {}
     }
 
-    btnHitlApprove.addEventListener('click', () => {
-        hitlBanner.classList.add('hidden');
-        if (pendingApprovalResolver) {
-            pendingApprovalResolver(true);
-            pendingApprovalResolver = null;
+    function removeConfirmation(token) {
+        pendingConfirmations = pendingConfirmations.filter((item) => item.confirmation_id !== token);
+        showNextConfirmation();
+    }
+
+    function renderConfirmationQueue(actions) {
+        for (const action of actions) {
+            if (!action || !action.confirmation_id) continue;
+            if (!pendingConfirmations.some((item) => item.confirmation_id === action.confirmation_id)) {
+                pendingConfirmations.push(action);
+            }
+        }
+        if (!activeConfirmation) showNextConfirmation();
+    }
+
+    function showNextConfirmation() {
+        if (confirmationTimer) {
+            clearInterval(confirmationTimer);
+            confirmationTimer = null;
+        }
+        activeConfirmation = pendingConfirmations.length > 0 ? pendingConfirmations[0] : null;
+        if (!activeConfirmation) {
+            hitlBanner.classList.add('hidden');
+            return;
+        }
+        renderActiveConfirmation(activeConfirmation);
+    }
+
+    function renderActiveConfirmation(action) {
+        hitlBanner.classList.remove('hidden');
+        playChime(350, 'sawtooth', 0.2);
+        const isCreate = action.operation === 'create';
+        hitlBanner.classList.toggle('hitl-create', isCreate);
+        hitlTitle.textContent = action.operation === 'delete'
+            ? 'تأكيد حذف ملف'
+            : isCreate
+                ? 'تأكيد إنشاء ملف'
+                : 'تأكيد استبدال محتوى ملف';
+        hitlDescription.textContent = `${action.operation === 'delete' ? 'حذف' : isCreate ? 'إنشاء' : 'تحديث'}: ${action.path}`;
+        hitlMeta.textContent = isCreate
+            ? `الحجم المقترح: ${Number(action.new_size_bytes || 0)} بايت` +
+              ` — البصمة: ${(action.preview && action.preview.new_sha256 ? action.preview.new_sha256 : '').slice(0, 12)}`
+            : `الحجم الحالي: ${Number(action.target_size_bytes || 0)} بايت` +
+              (action.new_size_bytes != null ? ` — الحجم الجديد: ${Number(action.new_size_bytes)} بايت` : '') +
+              ` — البصمة: ${action.target_sha256_prefix || ''}`;
+        hitlWarning.textContent = action.warning || '';
+        // Complete proposed content, rendered as text only — never HTML —
+        // for create (complete by contract) and update alike.
+        hitlPreview.textContent = action.preview && action.preview.text ? action.preview.text : '';
+        hitlPreview.classList.toggle('hidden', !hitlPreview.textContent);
+        hitlPreviewNotice.textContent = action.preview && action.preview.truncated
+            ? 'المعاينة مقتطعة، لكن الملف كله سيُستبدل. راجع الحجم والبصمة قبل التأكيد.'
+            : (isCreate
+                ? 'سيتم إنشاء الملف بهذا المحتوى بالكامل.'
+                : (action.operation === 'update' ? 'سيتم استبدال الملف بالكامل.' : ''));
+        btnHitlApprove.disabled = false;
+        btnHitlDeny.disabled = false;
+        updateExpiry();
+        confirmationTimer = setInterval(updateExpiry, 1000);
+    }
+
+    function updateExpiry() {
+        if (!activeConfirmation) return;
+        const expires = Date.parse(activeConfirmation.expires_at);
+        const remaining = Math.max(0, Math.floor((expires - Date.now()) / 1000));
+        if (remaining <= 0) {
+            hitlExpiry.textContent = 'انتهت صلاحية التأكيد. اطلب العملية من جديد.';
+            btnHitlApprove.disabled = true;
+        } else {
+            const minutes = Math.floor(remaining / 60);
+            const seconds = String(remaining % 60).padStart(2, '0');
+            hitlExpiry.textContent = `ينتهي التأكيد خلال ${minutes}:${seconds}`;
+        }
+    }
+
+    async function postConfirmation(action, decision) {
+        const token = encodeURIComponent(action.confirmation_id);
+        const body = decision === 'confirm'
+            ? {
+                path: action.path,
+                operation: action.operation,
+                preview_digest: action.preview_digest || null
+            }
+            : {};
+        const res = await fetch(`/confirmations/${token}/${decision}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        let data = null;
+        try { data = await res.json(); } catch (err) { data = null; }
+        if (!res.ok || !data || data.ok === false) {
+            const code = data && data.error ? data.error.code : `HTTP ${res.status}`;
+            const hint = data && data.error ? data.error.hint : 'تعذّر تنفيذ التأكيد.';
+            return { ok: false, code, hint };
+        }
+        return { ok: true, data };
+    }
+
+    btnHitlApprove.addEventListener('click', async () => {
+        if (!activeConfirmation) return;
+        const action = activeConfirmation;
+        btnHitlApprove.disabled = true;
+        btnHitlDeny.disabled = true;
+        const result = await postConfirmation(action, 'confirm');
+        if (result.ok) {
+            appendMessage('assistant', `تم تنفيذ العملية على ${action.path} بعد التأكيد.`);
+            removeConfirmation(action.confirmation_id);
+            return;
+        }
+        if (result.code === 'operation_disabled') {
+            // Settings refusal (FR-035): relay it as a plain assistant
+            // message — never promise that a confirmation card will appear.
+            // The card is dropped; the next /chat request re-syncs the
+            // settings and supersedes this pending action.
+            appendMessage('assistant', 'هذه العملية معطّلة في إعدادات المحادثة الحالية. فعّل الإذن من إعدادات الأمان في القائمة الجانبية ثم أعد طلب العملية. لم يتغيّر الملف.');
+            removeConfirmation(action.confirmation_id);
+            return;
+        }
+        appendMessage('assistant', `لم يتم تنفيذ العملية: ${result.hint} (${result.code})`);
+        if (['confirmation_invalid', 'confirmation_expired', 'confirmation_already_used'].includes(result.code)) {
+            removeConfirmation(action.confirmation_id);
+        } else {
+            btnHitlApprove.disabled = false;
+            btnHitlDeny.disabled = false;
         }
     });
 
-    btnHitlDeny.addEventListener('click', () => {
-        hitlBanner.classList.add('hidden');
-        if (pendingApprovalResolver) {
-            pendingApprovalResolver(false);
-            pendingApprovalResolver = null;
-        }
+    btnHitlDeny.addEventListener('click', async () => {
+        if (!activeConfirmation) return;
+        const action = activeConfirmation;
+        btnHitlApprove.disabled = true;
+        btnHitlDeny.disabled = true;
+        const result = await postConfirmation(action, 'cancel');
+        appendMessage('assistant', result.ok
+            ? `تم إلغاء العملية على ${action.path}. لم يتم تغيير الملف.`
+            : `تعذّر إلغاء العملية: ${result.hint}`);
+        removeConfirmation(action.confirmation_id);
     });
 
     // -------------------------------------------------------------------------
     // Sidebar & Settings
     // -------------------------------------------------------------------------
-    toggleAutoWrite.addEventListener('change', (e) => permissions.autoWrite = e.target.checked);
-    toggleAutoDelete.addEventListener('change', (e) => permissions.autoDelete = e.target.checked);
-    toggleAutoApps.addEventListener('change', (e) => permissions.autoApps = e.target.checked);
+    // Both toggles are live permission switches: their state is stored in
+    // sessionSettings and sent as `settings` with every /chat request.
+    toggleAutoWrite.checked = sessionSettings.allow_create;
+    toggleAutoDelete.checked = sessionSettings.allow_delete;
+    toggleAutoWrite.addEventListener('change', () => {
+        sessionSettings.allow_create = toggleAutoWrite.checked;
+        playChime(toggleAutoWrite.checked ? 520 : 320, 'sine', 0.1);
+    });
+    toggleAutoDelete.addEventListener('change', () => {
+        sessionSettings.allow_delete = toggleAutoDelete.checked;
+        playChime(toggleAutoDelete.checked ? 520 : 320, 'sine', 0.1);
+    });
 
     if (sidebarToggleBtn) {
         sidebarToggleBtn.addEventListener('click', () => {
@@ -421,6 +557,20 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
             console.error('New chat request failed:', err);
         }
+        // FR-034/SC-017: a new conversation starts from default settings
+        // (both permissions allowed); the server resets its own copy.
+        toggleAutoWrite.checked = true;
+        toggleAutoDelete.checked = true;
+        sessionSettings.allow_create = true;
+        sessionSettings.allow_delete = true;
+        pendingConfirmations = [];
+        activeConfirmation = null;
+        if (confirmationTimer) {
+            clearInterval(confirmationTimer);
+            confirmationTimer = null;
+        }
+        hitlBanner.classList.add('hidden');
+        try { sessionStorage.removeItem(CONFIRMATION_STORAGE_KEY); } catch (err) {}
         messagesContainer.innerHTML = `
             <div class="empty-state" id="emptyState">
                 <div class="empty-icon"><i class="fa-solid fa-brain"></i></div>
@@ -442,6 +592,10 @@ document.addEventListener('DOMContentLoaded', () => {
         userPill.classList.add('hidden');
         googleSignInBtn.classList.remove('hidden');
     });
+
+    // Tokens are memory-only.  A refresh drops the card; the operation must be
+    // requested again, and any token left by an older build is purged.
+    clearLegacyStoredConfirmations();
 
     // Pre-load voices on load
     if (synth && synth.onvoiceschanged !== undefined) {

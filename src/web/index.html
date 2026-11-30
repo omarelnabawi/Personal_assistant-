@@ -42,23 +42,16 @@
                     <span>إعدادات الأمان (HITL)</span>
                 </div>
                 <div class="guardrail-toggle-row">
-                    <span>كتابة الملفات تلقائياً (Auto-Write)</span>
-                    <label class="switch">
-                        <input type="checkbox" id="toggleAutoWrite">
+                    <span>السماح بإنشاء ملفات جديدة</span>
+                    <label class="switch" title="إذن إنشاء الملفات في المحادثة الحالية">
+                        <input type="checkbox" id="toggleAutoWrite" checked>
                         <span class="slider"></span>
                     </label>
                 </div>
                 <div class="guardrail-toggle-row">
-                    <span>حذف الملفات (Auto-Delete)</span>
-                    <label class="switch">
-                        <input type="checkbox" id="toggleAutoDelete">
-                        <span class="slider"></span>
-                    </label>
-                </div>
-                <div class="guardrail-toggle-row">
-                    <span>فتح التطبيقات (Auto-Launch)</span>
-                    <label class="switch">
-                        <input type="checkbox" id="toggleAutoApps" checked>
+                    <span>السماح بحذف الملفات</span>
+                    <label class="switch" title="إذن حذف الملفات في المحادثة الحالية">
+                        <input type="checkbox" id="toggleAutoDelete" checked>
                         <span class="slider"></span>
                     </label>
                 </div>
@@ -109,18 +102,24 @@
                 </div>
             </header>
 
-            <!-- Human-In-The-Loop Approval Card (Appears when action needs confirmation) -->
-            <div class="hitl-banner hidden" id="hitlBanner">
+            <!-- Backend-driven confirmation card. The token and preview come only from /chat. -->
+            <div class="hitl-banner hidden" id="hitlBanner" role="alertdialog" aria-live="assertive">
                 <div class="hitl-content">
                     <div class="hitl-alert-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
                     <div class="hitl-text">
-                        <div class="hitl-title">تنبيه أمان: المساعد يطلب إذن لتنفيذ عملية</div>
-                        <div class="hitl-desc" id="hitlDescription">العملية: إنشاء ملف "task.txt" بمحتوى محدد</div>
+                        <div class="hitl-title" id="hitlTitle">تأكيد مطلوب لعملية على ملف</div>
+                        <div class="hitl-desc" id="hitlDescription"></div>
+                        <div class="hitl-meta" id="hitlMeta"></div>
+                        <div class="hitl-warning" id="hitlWarning"></div>
+                        <pre class="hitl-preview" id="hitlPreview" dir="ltr"></pre>
+                        <div class="hitl-preview-notice" id="hitlPreviewNotice"></div>
+                        <div class="hitl-expiry" id="hitlExpiry"></div>
+                        <div class="hitl-refresh-note" id="hitlRefreshNote">لن يبقى هذا التأكيد بعد تحديث الصفحة؛ أعد طلب العملية.</div>
                     </div>
                 </div>
                 <div class="hitl-buttons">
-                    <button class="btn-hitl-deny" id="btnHitlDeny">رفض</button>
-                    <button class="btn-hitl-approve" id="btnHitlApprove">موافقة وتنفيذ</button>
+                    <button class="btn-hitl-deny" id="btnHitlDeny">إلغاء</button>
+                    <button class="btn-hitl-approve" id="btnHitlApprove">تأكيد التنفيذ</button>
                 </div>
             </div>
 

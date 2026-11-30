@@ -808,3 +808,75 @@ input:checked + .slider:before {
         padding-right: 16px;
     }
 }
+
+/* Backend-driven file confirmation card */
+.hitl-meta,
+.hitl-warning,
+.hitl-expiry,
+.hitl-preview-notice,
+.hitl-refresh-note {
+    font-size: 0.85rem;
+    line-height: 1.6;
+    margin-top: 6px;
+}
+
+.hitl-meta {
+    color: #cbd5e1;
+}
+
+.hitl-warning {
+    color: #fbbf24;
+    font-weight: 600;
+}
+
+.hitl-preview {
+    margin: 10px 0 0;
+    max-height: 220px;
+    overflow: auto;
+    padding: 10px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.35);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-size: 0.8rem;
+    text-align: left;
+}
+
+.hitl-preview-notice {
+    color: #fbbf24;
+}
+
+.hitl-expiry {
+    color: #94a3b8;
+}
+
+.hitl-refresh-note {
+    color: #fca5a5;
+}
+
+.hitl-buttons button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Create confirmation card (Phase 9): same RTL card, distinct accent, and a
+   taller scroll region for the complete proposed content. */
+.hitl-banner.hitl-create {
+    background: #14362a;
+    border-bottom: 1px solid #14532d;
+}
+
+.hitl-banner.hitl-create .hitl-alert-icon {
+    color: #34d399;
+}
+
+.hitl-banner.hitl-create .hitl-title {
+    color: #a7f3d0;
+}
+
+.hitl-banner.hitl-create .hitl-preview {
+    max-height: 420px;
+}
