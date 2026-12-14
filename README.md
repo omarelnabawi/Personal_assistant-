@@ -236,7 +236,23 @@ MODEL_REQUEST_TIMEOUT=60
 ```bash
 python src/app.py
 ```
-First run will generate a local user ID and ask for your name once; every session after that recalls your stored profile automatically, and updates it when the session ends.
+
+First run will generate a local user ID and ask for your name once; every session after that recalls your stored profile automatically. Use `record` to transcribe a voice note, `rec&res` to speak and hear the reply, and `exit` to finish (memory is saved even on Ctrl+C). Voice is optional: if PortAudio is missing, text mode keeps working.
+
+### Web UI (FastAPI)
+
+```bash
+cd src
+uvicorn server:app --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Then open `http://127.0.0.1:8000`. The UI exposes `/chat` and `/new_chat`; `new_chat` saves long-term memory and starts a fresh session. There is **no authentication** — keep the host bound to localhost unless you add auth. Access logging is disabled because confirmation tokens are carried in request paths; reverse-proxy and infrastructure logs are outside this application's control.
+
+### Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 ---
 
