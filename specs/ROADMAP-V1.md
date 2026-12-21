@@ -28,6 +28,7 @@ V1 is "done" when the owner can, from across the room:
 | Languages | Egyptian Arabic + English, reply in the language used |
 | Voice stack | Free / hybrid: Groq Whisper STT, edge-tts TTS, local clap + wake-word detection |
 | Overnight scope | Full V1 plan + build Phase 1 (feature 003) |
+| Persona (2026-12-22, later) | **Salma**: his girlfriend, he is the love of her life; Egyptian; reaches out by herself about every 30 min with a new line each time; memory updates as new things come up (feature 004) |
 
 ## Architecture at a glance
 
@@ -55,7 +56,7 @@ earlier versions are reused unchanged.
 
 ```
 J0  Hear me & answer me     →  003  (Phase 1 — built overnight)
-J1  Feels like Jarvis       →  004, 005
+J1  Feels alive            →  004 (Salma ✅), 005, 011
 J2  Does things for me      →  006, 007
 J3  Always there            →  008, 009
 J4  Polish                  →  010 (optional HUD)
@@ -63,14 +64,15 @@ J4  Polish                  →  010 (optional HUD)
 
 | # | Feature | Milestone | Depends on | Size |
 |---|---|---|---|---|
-| 003 | Clap-to-wake voice loop | J0 | — | L |
-| 004 | Persona, conversation flow & barge-in | J1 | 003 | M |
-| 005 | Wake word "Jarvis" (local) | J1 | 003 | M |
+| 003 | Clap-to-wake voice loop ✅ built | J0 | — | L |
+| 004 | Salma: companion persona, live memory, check-ins ✅ built | J1 | 003 | M |
+| 005 | Wake word ("Salma" / custom, local) | J1 | 003 | M |
 | 006 | Windows PC control v2 | J2 | 003, roadmap 006 (confirmations) | L |
 | 007 | Reminders, calendar & daily briefing | J2 | 003, 006 | L |
 | 008 | Tray app, autostart & mute | J3 | 003 | M |
 | 009 | Sessions, memory v2 & privacy controls | J3 | 003 | M |
 | 010 | HUD overlay (orb, captions) | J4 | 004 | M |
+| 011 | Barge-in, streaming replies, time-aware greetings | J1 | 003 | M |
 
 The release gate / CI work from the old roadmap (002) runs in parallel and must be green
 before V1 merges to `main`.
@@ -92,17 +94,24 @@ back to sleep. Full spec in `specs/003-jarvis-voice-loop/`.
   goodbye phrase.
 - Wake/sleep chimes; `--calibrate` mode to tune clap sensitivity to the room; `--text` mode.
 
-## 004 — Persona, conversation flow & barge-in
+## 004 — Salma: companion persona, live memory, check-ins ✅
 
-- Jarvis persona prompt: polite, dry British wit in English, warm Egyptian in Arabic, very short
-  replies by default, addresses the owner by name.
-- Time-aware greetings ("Good evening, Omar"), "I'm back" vs first wake of the day.
-- Barge-in: clapping or talking while it speaks stops speech and listens.
-- Streaming: speak the first sentence while the rest is still generated (latency target:
-  first audio < 2.5 s after the user stops talking).
-- Filler phrases while a tool runs ("One moment…", "ثانية واحدة…").
+Built 2026-12-22, full spec in `specs/004-salma-companion/`.
 
-## 005 — Wake word "Jarvis" (local)
+- Persona `salma` in front of the base prompt: his girlfriend, warm Egyptian, short spoken lines,
+  honest if sincerely asked whether she is an AI, healthy (no guilt/jealousy), same tools and rules.
+- Voices: `ar-EG-SalmaNeural`, `en-US-AvaNeural`; varied greetings/goodbyes, never back-to-back.
+- Memory updated in the background after each conversation, applied at the next wake.
+- Check-ins about every 30 min (±5), quiet hours 01:00–09:00, ×2 back-off when unanswered, a new
+  model-written line each time.
+
+## 011 — Barge-in, streaming & time-aware greetings
+
+(Moved out of the old 004.) Interrupt her while she speaks by clapping or talking; speak the first
+sentence while the rest is generated (first audio < 2.5 s); greetings that know the time of day and
+how long since the last talk; filler lines while a tool runs.
+
+## 005 — Wake word (local)
 
 - openWakeWord (ONNX, runs on CPU, offline) with the built-in "hey jarvis" model first;
   custom Arabic-friendly name later.
@@ -146,10 +155,10 @@ back to sleep. Full spec in `specs/003-jarvis-voice-loop/`.
 
 ## Open owner questions (answer any time; defaults in brackets are used until then)
 
-1. Name and wake word: keep "Jarvis" or pick your own name? [Jarvis]
+1. ~~Name~~ → **Salma** (decided 2026-12-22). Wake word for 005: "سلمى" / "Hey Salma"? [yes]
 2. Voice: British male `en-GB-RyanNeural` for English. For Arabic, the Egyptian male voice `ar-EG-ShakirNeural` was unreliable on 2026-12-22, so the default is the Egyptian female `ar-EG-SalmaNeural` with Shakir as fallback. Keep that, or prefer Shakir anyway? [Salma first]
 3. Should it greet you with your name and the time of day on every wake? [yes]
 4. Follow-up window after a reply before it sleeps again? [8 seconds]
 5. Keep any voice recordings for debugging? [no]
-6. Order after 003: persona/barge-in (004) or wake word (005) first? [004]
+6. Next after 004: barge-in/streaming (011) or wake word (005)? [011]
 7. Should it start automatically with Windows (feature 008)? [opt-in, off by default]

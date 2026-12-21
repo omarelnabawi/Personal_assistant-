@@ -1,14 +1,13 @@
 <!--
 Sync Impact Report
-- Version change: 1.0.0 → 1.1.0 (MINOR: principle added, constraints materially expanded)
-- Added principles: VIII. Ambient Listening Consent
-- Modified sections: Technical Constraints (Windows 11 native becomes the primary runtime for
-  the always-on voice assistant "Jarvis"; Linux/WSL2 stays primary for the server and the test
-  suite), Principle V (wake/sleep feedback rule)
-- Reason: V1 pivot to a Jarvis-style ambient assistant (owner decision 2026-12-22, see
-  specs/ROADMAP-V1.md)
-- Templates requiring updates: plan-template.md ✅ no edit needed (reads principles at runtime);
-  spec-template.md ✅; tasks-template.md ✅
+- Version change: 1.1.0 → 1.2.0 (MINOR: rules added to Principles V and VIII)
+- Modified principles: V (personas stay honest and healthy), VIII (assistant-initiated
+  check-ins)
+- Reason: feature 004 "Salma" companion persona with proactive check-ins (owner request
+  2026-12-22)
+- Previous: 1.0.0 → 1.1.0 on 2026-12-22 added Principle VIII and made Windows native the
+  primary voice runtime
+- Templates requiring updates: none (plan-template reads principles at runtime)
 - Follow-up TODOs: none
 -->
 
@@ -79,6 +78,9 @@ A single failing provider MUST NOT take the assistant down or corrupt state.
 - Every user-facing UI MUST support RTL and keyboard-only use.
 - Every state change of an ambient assistant (waking, listening, thinking, going back to sleep)
   MUST be signalled by a sound or a visible cue, so the user always knows whether it is listening.
+- A persona (e.g. a companion character) changes tone, never the tool and safety rules. It MUST
+  answer honestly when sincerely asked whether it is an AI, and MUST NOT use guilt, jealousy or
+  pressure to keep the user engaged.
 
 ### VI. Swappable Layers & Simplicity
 
@@ -108,6 +110,9 @@ An assistant that listens all the time must earn that trust.
 - Ambient recordings are not kept by default; keeping them is an explicit opt-in with a
   retention limit (Principle II).
 - A wake event never authorises an action on its own; Principle I applies unchanged to voice.
+- The assistant MAY start a conversation itself (check-in) only if: it is announced audibly
+  (chime + spoken line) before any listening, it can be turned off, it respects quiet hours, and
+  it backs off when the user does not answer. A check-in is a wake event for this principle.
 
 Rationale: the Jarvis direction puts a live microphone in the user's room. Privacy failures
 here are far more harmful than in a push-to-talk app.
@@ -148,4 +153,4 @@ an updated Sync Impact Report, a version bump, and a note in `docs/HANDOFF.md`.
 Every `/speckit.plan` and `/speckit.analyze` run MUST check compliance; violations of a
 NON-NEGOTIABLE principle are CRITICAL findings that block implementation.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-22
+**Version**: 1.2.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-22
