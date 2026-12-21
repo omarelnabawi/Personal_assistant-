@@ -1,12 +1,14 @@
 <!--
 Sync Impact Report
-- Version change: template (unversioned) → 1.0.0
-- Added principles: I. Backend-Enforced Safety, II. Local-First Privacy, III. Resilient by Default,
-  IV. Test-First Evidence, V. Voice-First, Language-Faithful UX, VI. Swappable Layers & Simplicity,
-  VII. Living Documentation
-- Added sections: Technical Constraints, Development Workflow, Governance
-- Templates requiring updates: plan-template.md (Constitution Check reads this file at runtime) ✅ no edit needed;
-  spec-template.md ✅ no edit needed; tasks-template.md ✅ no edit needed
+- Version change: 1.0.0 → 1.1.0 (MINOR: principle added, constraints materially expanded)
+- Added principles: VIII. Ambient Listening Consent
+- Modified sections: Technical Constraints (Windows 11 native becomes the primary runtime for
+  the always-on voice assistant "Jarvis"; Linux/WSL2 stays primary for the server and the test
+  suite), Principle V (wake/sleep feedback rule)
+- Reason: V1 pivot to a Jarvis-style ambient assistant (owner decision 2026-12-22, see
+  specs/ROADMAP-V1.md)
+- Templates requiring updates: plan-template.md ✅ no edit needed (reads principles at runtime);
+  spec-template.md ✅; tasks-template.md ✅
 - Follow-up TODOs: none
 -->
 
@@ -75,6 +77,8 @@ A single failing provider MUST NOT take the assistant down or corrupt state.
   and English are first-class), regardless of the language of injected context.
 - Ambiguity is resolved by one short clarifying question, not by guessing.
 - Every user-facing UI MUST support RTL and keyboard-only use.
+- Every state change of an ambient assistant (waking, listening, thinking, going back to sleep)
+  MUST be signalled by a sound or a visible cue, so the user always knows whether it is listening.
 
 ### VI. Swappable Layers & Simplicity
 
@@ -91,13 +95,34 @@ A single failing provider MUST NOT take the assistant down or corrupt state.
 - Each feature lives in `specs/NNN-name/` with spec, plan, tasks and evidence; the feature's
   status is recorded honestly (implemented / verified / blocked).
 
+### VIII. Ambient Listening Consent
+
+An assistant that listens all the time must earn that trust.
+
+- While asleep, microphone audio MUST be processed only in memory by local detectors (clap,
+  wake word). Nothing is recorded, stored or sent anywhere until the assistant is awake.
+- Audio leaves the machine (for speech-to-text) only after a wake event, and only for the
+  utterance that follows it.
+- The user MUST be able to put the assistant to sleep or mute it instantly by voice and by a
+  local control (keyboard or tray), and muting MUST stop microphone capture entirely.
+- Ambient recordings are not kept by default; keeping them is an explicit opt-in with a
+  retention limit (Principle II).
+- A wake event never authorises an action on its own; Principle I applies unchanged to voice.
+
+Rationale: the Jarvis direction puts a live microphone in the user's room. Privacy failures
+here are far more harmful than in a push-to-talk app.
+
 ## Technical Constraints
 
 - Language/runtime: Python 3.13; LangGraph + LangChain for the agent; FastAPI for HTTP;
   Pydantic v2 for schemas and settings.
 - Model routing: Groq primary chain with Gemini fallback, configured only through `Settings`.
-- Supported platforms: Linux and WSL2 (primary); Windows native best-effort. Platform-specific
-  primitives MUST fail closed with a structured `unsupported_platform` error.
+- Supported platforms: Windows 11 native is the primary runtime for the ambient voice assistant
+  (WSL2 has no reliable microphone access). Linux and WSL2 remain primary for the HTTP server,
+  CLI and the test suite. Platform-specific primitives MUST fail closed with a structured
+  `unsupported_platform` error.
+- Audio hardware is never required by the test suite: detectors, endpointing and the assistant
+  state machine MUST be testable with synthetic signals and fakes.
 - Single-user, single-installation is the baseline until a ratified spec changes it.
 
 ## Development Workflow
@@ -123,4 +148,4 @@ an updated Sync Impact Report, a version bump, and a note in `docs/HANDOFF.md`.
 Every `/speckit.plan` and `/speckit.analyze` run MUST check compliance; violations of a
 NON-NEGOTIABLE principle are CRITICAL findings that block implementation.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-14
+**Version**: 1.1.0 | **Ratified**: 2026-12-14 | **Last Amended**: 2026-12-22
