@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from datetime import datetime
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from file_ops import get_service
 
 # -------------------------------------
@@ -12,7 +12,7 @@ from file_ops import get_service
 from helper import get_settings, logger
 from agent import build_graph
 from prompt import SystemPrompt
-from controllers import extract_text
+from controllers import extract_text, get_working_chat
 from memory import get_user_info, extract_and_merge, get_or_create_user_id, get_or_ask_name
 
 # -------------------------------------
@@ -30,6 +30,8 @@ BASE_DIR = Path(__file__).resolve().parent
 
 USER_ID = None
 USER_NAME = ""
+PERSONA: str | None = None
+MEMORY_MESSAGE_ID = "memory_context"
 record: dict = {}
 state: dict = {"messages": []}
 folder_path: Path | None = None
@@ -80,13 +82,18 @@ def _initial_messages(personal_info: dict, name: str = "") -> list:
 
     messages = [sys_prompt.get_system_message()]
     if info:
-        messages.append(SystemMessage(content=f"""
-Known information about the user from previous conversations (use this to answer accurately, don't say you're unsure if the info is here):
-{json.dumps(info, ensure_ascii=False, indent=2)}
-"""))
+        messages.append(_memory_message(info))
     else:
         logger.info("No personal_info stored for this user yet")
     return messages
+
+
+def _memory_message(info: dict) -> SystemMessage:
+    # A fixed id lets apply_memory() replace it instead of stacking copies.
+    return SystemMessage(id=MEMORY_MESSAGE_ID, content=f"""
+Known information about the user from previous conversations (use this to answer accurately, don't say you're unsure if the info is here):
+{json.dumps(info, ensure_ascii=False, indent=2)}
+""")
 
 
 def _make_sound_folder(conversation_count: int) -> Path:
@@ -104,12 +111,15 @@ def get_sound_folder() -> Path:
     return folder_path
 
 
-def init(interactive: bool = False, create_sound_folder: bool = False) -> dict:
+def init(interactive: bool = False, create_sound_folder: bool = False,
+         persona: str | None = None) -> dict:
     """Load config, identity and memory, then prepare a fresh conversation.
 
     ``interactive`` enables the one-time "what is your name?" prompt (CLI only).
+    ``persona`` (e.g. "salma") puts a persona in front of the system prompt.
     """
     global settings, graph, USER_ID, USER_NAME, record, folder_path, _initialized
+    global sys_prompt, PERSONA
 
     if settings is None:
         settings = get_settings()
@@ -120,6 +130,9 @@ def init(interactive: bool = False, create_sound_folder: bool = False) -> dict:
 
     USER_NAME = get_or_ask_name(USER_ID, prompt=input if interactive else None)
     record = get_user_info(USER_ID)
+
+    PERSONA = persona
+    sys_prompt = SystemPrompt(persona=persona, owner_name=USER_NAME)
 
     state.clear()
     state.update({"messages": _initial_messages(record.get("personal_info", {}), USER_NAME)})
@@ -230,6 +243,67 @@ def finish_conversation():
         return get_user_info(USER_ID)
 
     return extract_and_merge(USER_ID, state["messages"], settings)
+
+
+def memory_snapshot() -> list:
+    """Copy of the current messages, safe to hand to a background thread."""
+    return list(state["messages"])
+
+
+def update_memory(messages: list) -> dict:
+    """Extract new facts from ``messages`` and save them (feature 004).
+
+    Used while a long-running voice session is still open, so it does not
+    count a new conversation; ``finish_conversation`` does that once at exit.
+    May run on a worker thread: it only reads the given snapshot.
+    """
+    _ensure_initialized()
+    return extract_and_merge(USER_ID, messages, settings, count_conversation=False)
+
+
+def apply_memory(personal_info: dict) -> None:
+    """Put an updated profile into the live context (call on the main thread)."""
+    info = dict(personal_info or {})
+    if USER_NAME and not info.get("name"):
+        info["name"] = USER_NAME
+    if not info:
+        return
+    message = _memory_message(info)
+    messages = state["messages"]
+    for index, existing in enumerate(messages):
+        if getattr(existing, "id", None) == MEMORY_MESSAGE_ID:
+            messages[index] = message
+            return
+    # No memory yet: place it right after the leading system prompt.
+    messages.insert(1 if messages and messages[0].type == "system" else 0, message)
+
+
+def add_assistant_message(text: str) -> None:
+    """Record something the assistant said on its own (e.g. a check-in line)."""
+    if text and text.strip():
+        state["messages"].append(AIMessage(content=text))
+
+
+def compose_line(instruction: str, recent_turns: int = 6) -> str:
+    """Ask the model for one short line in the current persona and context.
+
+    The instruction is sent as a private system note, never as a user message,
+    and the result is not added to the conversation (the caller decides).
+    No tools are offered, so this can never trigger an action.
+    """
+    _ensure_initialized()
+    messages = state["messages"]
+    system = [m for m in messages if m.type == "system"]
+    # Plain copies: an AI turn that carried tool calls must not be resent
+    # without its tool results.
+    recent = [
+        (HumanMessage if m.type == "human" else AIMessage)(content=extract_text(m))
+        for m in messages
+        if m.type in ("human", "ai") and extract_text(m).strip()
+    ]
+    prompt = system + recent[-recent_turns:] + [SystemMessage(content=instruction)]
+    response = get_working_chat(settings, prompt, tools=None, stage="compose_line")
+    return extract_text(response).strip()
 
 
 def new_conversation():

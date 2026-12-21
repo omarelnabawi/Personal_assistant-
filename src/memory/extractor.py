@@ -10,11 +10,14 @@ from models import PersonalInfo
 
 #------------------------------
 
-def extract_and_merge(user_id: str, messages: list, settings):
+def extract_and_merge(user_id: str, messages: list, settings, count_conversation: bool = True):
     """Extract long-term memory and persist it.
 
     Extraction is best-effort: a provider/structured-output failure must not
     lose the session counter or the previously stored profile (B-06).
+
+    ``count_conversation=False`` is for updates in the middle of a long voice
+    session (feature 004); only the final save counts the conversation.
     """
     record = get_user_info(user_id)
     existing_personal_info = record.get("personal_info", {})
@@ -38,6 +41,9 @@ New conversation:
 
 Update the information: Add any new details about the user (name, job, education, interests, or any permanent personal details),
 modify anything that has changed, and retain any existing information that remains valid.
+Also keep, in additional_notes, important things happening in the user's life that are worth remembering later
+(upcoming exams, trips, plans, health, family news, projects, things he cares about), with dates when he gave them.
+Do not store small talk, and do not store anything the assistant said about itself.
 Return the output as JSON only, without any additional explanation.
 """)
     ]
@@ -56,7 +62,8 @@ Return the output as JSON only, without any additional explanation.
     )
 
     record["personal_info"] = merged_info
-    record["conversation_count"] = record.get("conversation_count", 0) + 1
+    if count_conversation:
+        record["conversation_count"] = record.get("conversation_count", 0) + 1
 
     try:
         save_user_info(user_id, record)

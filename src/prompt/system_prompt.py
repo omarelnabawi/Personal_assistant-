@@ -1,13 +1,21 @@
 from langchain_core.messages import SystemMessage
 from datetime import date
 
+from .personas import persona_block
+
+
 class SystemPrompt:
-    def __init__(self):
-        pass
+    """Base assistant prompt, optionally preceded by a persona block (feature 004)."""
+
+    def __init__(self, persona: str | None = None, owner_name: str = ""):
+        self.persona = persona
+        self.owner_name = owner_name
 
     def get_system_message(self) -> SystemMessage:
+        persona = persona_block(self.persona, self.owner_name)
+        prefix = f"{persona}\n" if persona else ""
         return SystemMessage(
-            content=f"""You are a personal voice assistant.
+            content=prefix + f"""You are a personal voice assistant.
 
 Current date:
 {date.today().isoformat()}
