@@ -26,6 +26,23 @@ class Settings(BaseSettings):
     GROQ_SOUND_SPEECH_MODEL:str
     MODEL_REQUEST_TIMEOUT: float = 60.0
 
+    # ---- Jarvis ambient voice loop (feature 003). All optional. ----
+    GROQ_VOICE_FALLBACK_MODEL: str = "whisper-large-v3-turbo"
+    JARVIS_NAME: str = "Jarvis"
+    JARVIS_VOICE_EN: str = "en-GB-RyanNeural,en-US-GuyNeural"
+    JARVIS_VOICE_AR: str = "ar-EG-SalmaNeural,ar-EG-ShakirNeural"
+    JARVIS_GROQ_TTS_VOICE: str = "abdullah"
+    JARVIS_FOLLOW_UP_SECONDS: float = 8.0
+    JARVIS_LISTEN_TIMEOUT_SECONDS: float = 6.0
+    JARVIS_END_SILENCE_MS: int = 900
+    JARVIS_MAX_UTTERANCE_SECONDS: float = 20.0
+    JARVIS_CLAP_MIN_PEAK: float = 0.05
+    JARVIS_CLAP_ONSET_RATIO: float = 6.0
+    JARVIS_CLAP_MIN_FLATNESS: float = 0.25
+    JARVIS_INPUT_DEVICE: str | None = None
+    JARVIS_OUTPUT_DEVICE: str | None = None
+    JARVIS_CHIMES: bool = True
+
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
 
     @property

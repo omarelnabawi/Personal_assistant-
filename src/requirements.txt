@@ -10,5 +10,6 @@ pydantic-settings==2.15.0
 sounddevice==0.5.5
 numpy==2.4.6
 soundfile==0.13.1
+edge-tts==7.4.2   # Jarvis voices (feature 003)
 fastapi 
 uvicorn
