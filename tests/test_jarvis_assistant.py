@@ -17,6 +17,7 @@ import jarvis_signals as sig  # noqa: E402
 from jarvis.assistant import AgentReply, JarvisAssistant, JarvisState  # noqa: E402
 from jarvis.config import JarvisConfig  # noqa: E402
 from jarvis.dsp import iter_frames  # noqa: E402
+from jarvis.persona import _JARVIS  # noqa: E402
 from jarvis.stt import Transcript, TranscriptionError  # noqa: E402
 
 CFG = JarvisConfig(owner_name="Omar")
@@ -99,7 +100,9 @@ class WakeAndAnswer(unittest.TestCase):
         self.assertEqual(jarvis.run(), 1)
 
         self.assertEqual(agent.questions, ["what time is it"])
-        self.assertEqual(speaker.said[0], ("Yes, Omar?", "en"))            # FR-004
+        greetings = [g.replace("{owner}", "Omar") for g in _JARVIS["greet"]["en"]]
+        self.assertIn(speaker.said[0][0], greetings)                       # FR-004
+        self.assertEqual(speaker.said[0][1], "en")
         self.assertEqual(speaker.said[1], ("It is ten o'clock.", "en"))    # FR-010
         self.assertEqual(len(chimes), 2)                                   # wake + sleep
         self.assertEqual(len(stt.calls), 1)
@@ -165,7 +168,7 @@ class PrivacyAndSafety(unittest.TestCase):
         jarvis.run()
         self.assertEqual(agent.questions, [])
         self.assertEqual(speaker.said[-1][1], "ar")
-        self.assertIn("موجود", speaker.said[-1][0])
+        self.assertIn(speaker.said[-1][0], _JARVIS["goodbye"]["ar"])
 
     def test_pending_actions_need_typed_confirmation(self):
         handled = []
@@ -175,7 +178,7 @@ class PrivacyAndSafety(unittest.TestCase):
         jarvis, speaker, *_ = make(conversation_audio(1.0), stt, agent, confirm_handler=handled.append)
         jarvis.run()
         self.assertEqual(handled, [pending])
-        self.assertIn(("This needs your confirmation on screen.", "en"), speaker.said)
+        self.assertIn((_JARVIS["confirm_needed"]["en"][0], "en"), speaker.said)
 
     def test_spoken_yes_is_just_another_question(self):
         # A spoken "yes" after a pending action goes to the agent as text; it is
