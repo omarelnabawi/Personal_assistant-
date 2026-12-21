@@ -1,6 +1,12 @@
 # Personal Assistant AI Agent 🤖
 
-**Version: v0.1**
+**Version: V_1.0 (in progress) — "Jarvis"** · previous release: [`v0.2` NORMAL_ASSISTANT](https://github.com/omarelnabawi/Personal_assistant-/releases/tag/v0.2)
+
+> **V1 direction:** the assistant is becoming a Jarvis-style ambient assistant: clap twice and it
+> wakes up, listens in Egyptian Arabic or English, answers out loud, and goes back to sleep.
+> Plan: [`specs/ROADMAP-V1.md`](specs/ROADMAP-V1.md) · Phase 1 spec:
+> [`specs/003-jarvis-voice-loop/`](specs/003-jarvis-voice-loop/spec.md) · Jump to
+> [Jarvis mode](#️-jarvis-mode-v1-phase-1).
 
 ---
 
@@ -89,6 +95,17 @@ Personal_assistant-/
 │   │   ├── search_tools.py      # tavily_search
 │   │   └── device_control.py    # whitelisted app launch + data/ file read
 │   │
+│   ├── jarvis/                  # ⭐ V1: clap-to-wake ambient voice loop (feature 003)
+│   │   ├── clap.py              # local double-clap detector (NumPy, no audio kept)
+│   │   ├── vad.py               # energy end-of-speech detection
+│   │   ├── stt.py               # Groq Whisper from in-memory WAV, model fallback
+│   │   ├── tts.py               # edge-tts voices (AR/EN) → Groq TTS → text fallback
+│   │   ├── text.py              # language pick, speakable text, goodbye phrases
+│   │   ├── audio_io.py          # microphone / speaker adapters (lazy sounddevice)
+│   │   ├── assistant.py         # state machine: sleep → wake → listen → think → speak
+│   │   ├── config.py            # JarvisConfig from JARVIS_* settings
+│   │   └── dsp.py               # RMS, spectral flatness, chimes
+│   │
 │   ├── voice/
 │   │   ├── STT.py               # record → Groq Whisper transcript
 │   │   ├── TTS.py               # Groq speech → playback
@@ -108,11 +125,14 @@ Personal_assistant-/
 │   ├── .env                     # Environment keys (Git-ignored)
 │   ├── .env.example             # Example configuration template
 │   ├── app.py                   # CLI entry point (text + optional voice)
+│   ├── jarvis_app.py            # ⭐ V1 entry point: clap to wake, talk, it answers
 │   ├── server.py                # FastAPI entry point (/chat, /new_chat + web UI)
 │   └── requirements.txt         # Project dependencies
 │
 ├── tests/                       # unittest suite (run: python -m unittest discover -s tests)
-├── docs/                        # audit / design notes
+├── docs/                        # audit / design notes, HANDOFF.md
+├── specs/                       # Spec Kit features (001, 002, 003) + ROADMAP-V1.md
+├── .specify/                    # Spec Kit constitution (v1.1.0), templates, scripts
 ├── .gitignore
 ├── LICENSE
 └── README.md
@@ -225,6 +245,11 @@ tavily_api_key=
 GROQ_VOICE_MODEL=whisper-large-v3
 GROQ_SOUND_SPEECH_MODEL=canopylabs/orpheus-arabic-saudi
 MODEL_REQUEST_TIMEOUT=60
+
+# Optional, Jarvis mode (defaults shown in src/.env.example)
+JARVIS_NAME=Jarvis
+JARVIS_CLAP_MIN_PEAK=0.05
+JARVIS_FOLLOW_UP_SECONDS=8
 ```
 
 ---
@@ -253,6 +278,36 @@ Then open `http://127.0.0.1:8000`. The UI exposes `/chat` and `/new_chat`; `new_
 ```bash
 python -m unittest discover -s tests -v
 ```
+
+---
+
+## 🎙️ Jarvis mode (V1, Phase 1)
+
+Runs on **native Windows Python** (WSL has no reliable microphone access).
+
+```powershell
+pip install -r src\requirements.txt
+python src\jarvis_app.py --list-devices   # check your mic / speakers
+python src\jarvis_app.py --calibrate      # clap to see levels; tune JARVIS_CLAP_MIN_PEAK
+python src\jarvis_app.py                  # clap twice → "Yes, Omar?" → talk
+python src\jarvis_app.py --text           # same assistant, typed instead of spoken
+```
+
+How a conversation goes:
+
+1. **Asleep**: the mic is analysed in memory only by the local clap detector. Nothing is recorded or sent anywhere.
+2. **Double clap** (two claps 0.15–0.8 s apart): rising chime + greeting.
+3. **Talk**: it stops listening after ~0.9 s of silence, transcribes with Groq Whisper (in memory), and asks the same agent as the CLI (tools, memory, confirmations unchanged).
+4. **Answer**: spoken in the reply's language, Arabic (`ar-EG-SalmaNeural`, fallback `ar-EG-ShakirNeural`) or English (`en-GB-RyanNeural`); markdown and links are not read aloud.
+5. **Follow-up**: keep talking within 8 s without clapping again.
+6. **Sleep**: say "that's all" / "خلاص" / "شكرا يا جارفيس", or stay silent → falling chime.
+
+Risky file actions still need you to type `confirm` in the console; a spoken "yes" never confirms.
+All `JARVIS_*` settings are optional (defaults in `src/.env.example`). Step-by-step setup and
+the live acceptance checklist: [`specs/003-jarvis-voice-loop/quickstart.md`](specs/003-jarvis-voice-loop/quickstart.md).
+
+Not in Phase 1 yet (see the V1 roadmap): wake word "Jarvis", interrupting it while it speaks,
+streaming replies, tray icon / autostart, PC control v2, reminders and calendar.
 
 ---
 

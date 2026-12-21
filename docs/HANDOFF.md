@@ -1,6 +1,29 @@
 # Session Handoff — Personal Assistant
 
-**Last updated:** 2026-10-26 (feature final polish complete; T041/T068 remain blocked)
+**Last updated:** 2026-12-22 (V1 "Jarvis" pivot: constitution 1.1.0, V1 roadmap, feature 003 implemented on `V_1.0`)
+
+## V1 status (read this first)
+
+- **Branch:** `V_1.0`, created from `002-release-gate` (which contains `fix/phase-0` + `V_0.3`).
+- **Released:** `v0.2` "NORMAL_ASSISTANT" from branch `V_0.2` (PR #1 `V_0.2` → `main`, open).
+- **Direction:** Jarvis-style ambient assistant on the owner's Windows laptop; Egyptian Arabic +
+  English; free/hybrid voice stack (owner decisions 2026-12-22, `specs/ROADMAP-V1.md`).
+- **Constitution:** amended to **1.1.0**: Windows native is the primary runtime for the voice
+  assistant; new Principle VIII "Ambient Listening Consent".
+- **Feature 003 (clap-to-wake voice loop):** implemented in `src/jarvis/` + `src/jarvis_app.py`.
+  Full suite **284/284** green, compileall clean. Simulated live check with real edge-tts speech and
+  live Groq Whisper passed (`specs/003-jarvis-voice-loop/acceptance.md`).
+- **Blocked on a human:** live acceptance T040–T044 (mic + speakers on Windows), see
+  `specs/003-jarvis-voice-loop/quickstart.md` §5.
+- **Owner questions** (defaults in use): `specs/ROADMAP-V1.md` → "Open owner questions".
+- **Next feature:** 004 persona, conversation flow and barge-in (or 005 wake word, if the owner
+  prefers). Run `/speckit.specify` with the prompt sketched in the V1 roadmap.
+- Interpreter for tests in WSL: `/home/omarelnabawi/miniconda3/envs/ai_agent/bin/python`.
+  `edge-tts` is not installed in that env; tests don't need it (lazy import).
+
+---
+
+## Feature 001 handoff (historical, 2026-10-26)
 
 **Purpose:** Durable handoff so a new session can continue safely without re-discovering state or destroying pre-existing work.
 
