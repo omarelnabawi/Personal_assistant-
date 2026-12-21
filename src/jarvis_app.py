@@ -66,9 +66,11 @@ def run_calibration(cfg, device=None, seconds: float | None = None) -> None:
                 return
 
 
-def text_loop(assistant, read=None) -> None:
+def text_loop(assistant, read=None, memory_every: int = 3) -> None:
+    """Typed conversation with the same assistant; memory is synced every few turns."""
     read = read or input
-    print(f"{assistant.cfg.name} text mode. Type 'exit' to quit.")
+    print(f"{assistant.name} text mode. Type 'exit' to quit.")
+    turns = 0
     while True:
         try:
             text = read("You: ").strip()
@@ -81,8 +83,12 @@ def text_loop(assistant, read=None) -> None:
         from jarvis.text import detect_language
 
         assistant.language = detect_language(text, assistant.language)
+        assistant._apply_memory()
         if not assistant.respond(text):
             return
+        turns += 1
+        if memory_every and turns % memory_every == 0:
+            assistant._sync_memory()
 
 
 def main(argv=None) -> int:
@@ -118,18 +124,29 @@ def main(argv=None) -> int:
     import app
     import core
     from jarvis.assistant import CoreAgent, JarvisAssistant
+    from jarvis.checkin import CheckinComposer, CheckinScheduler
+    from jarvis.memory_sync import MemorySync
+    from jarvis.persona import get_persona
     from jarvis.stt import build_transcriber
     from jarvis.tts import build_speaker
 
-    core.init(interactive=True)
-    cfg = JarvisConfig.from_settings(settings, owner_name=core.USER_NAME or "")
+    cfg = JarvisConfig.from_settings(settings)
+    persona = get_persona(cfg.persona, cfg.name or None)
+    # The plain "jarvis" persona uses the original assistant prompt.
+    core.init(interactive=True, persona=persona.key if persona.key != "jarvis" else None)
+    owner = core.USER_NAME or ""
+    cfg = JarvisConfig.from_settings(settings, owner_name=owner)
     player = None if args.mute_voice else _make_player(output_device)
-    speaker = build_speaker(cfg, settings, player)
+    speaker = build_speaker(cfg, settings, player, persona)
+    memory = MemorySync(update=core.update_memory, apply=core.apply_memory)
+    common = dict(
+        confirm_handler=app._handle_pending_actions, persona=persona,
+        memory=memory, snapshot=core.memory_snapshot,
+    )
 
     try:
         if args.text:
-            assistant = JarvisAssistant(cfg, None, None, CoreAgent(), speaker, play=None,
-                                        confirm_handler=app._handle_pending_actions)
+            assistant = JarvisAssistant(cfg, None, None, CoreAgent(), speaker, play=None, **common)
             text_loop(assistant)
         else:
             from jarvis.audio_io import MicSource
@@ -140,17 +157,26 @@ def main(argv=None) -> int:
                 print(f"Microphone unavailable ({exc}). Try --text mode.")
                 return 1
             try:
+                checkins = CheckinScheduler(
+                    enabled=cfg.checkins, interval_min=cfg.checkin_minutes,
+                    jitter_min=cfg.checkin_jitter_minutes, max_interval_min=cfg.checkin_max_minutes,
+                    quiet_hours=cfg.quiet_hours,
+                )
+                composer = CheckinComposer(persona, generate=core.compose_line, owner=owner)
                 assistant = JarvisAssistant(
                     cfg, mic, build_transcriber(settings), CoreAgent(), speaker, play=player,
-                    confirm_handler=app._handle_pending_actions,
+                    checkins=checkins, composer=composer, **common,
                 )
-                print(f"{cfg.name} is asleep. Clap twice to wake it up. Ctrl+C to quit.")
+                when = (f" She checks in about every {cfg.checkin_minutes:g} min "
+                        f"(quiet hours {cfg.quiet_hours})." if cfg.checkins else "")
+                print(f"{persona.name} is asleep. Clap twice to wake her up.{when} Ctrl+C to quit.")
                 assistant.run(max_wakes=1 if args.once else None)
             finally:
                 mic.stop()
     except KeyboardInterrupt:
         print("\nGoodbye.")
     finally:
+        memory.wait(timeout=30)  # let a background update finish before the final save
         try:
             core.finish_conversation()
         except Exception:

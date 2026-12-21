@@ -80,18 +80,23 @@ _GOODBYE_PHRASES = {
     "thank you jarvis",
     # Arabic (normalized: ة→ه, ى→ي, أ/إ/آ→ا)
     "خلاص", "باي", "مع السلامه", "سلام", "نام", "روح نام", "تصبح علي خير", "شكرا يا جارفيس",
-    "شكرا جارفيس", "مفيش حاجه", "خلاص يا جارفيس", "اسكت",
+    "شكرا جارفيس", "مفيش حاجه", "خلاص يا جارفيس", "اسكت", "تصبحي علي خير", "يلا باي",
+    "سلام يا حبيبتي", "باي يا حبيبتي", "نامي", "روحي نامي", "good night love",
 }
-_EXACT_ONLY = {"thanks", "thank you", "شكرا", "شكرا ليك", "متشكر"}
+_EXACT_ONLY = {"thanks", "thank you", "شكرا", "شكرا ليك", "شكرا ليكي", "متشكر", "حبيبتي شكرا", "thanks love"}
 
 
-def is_goodbye(text: str, name: str = "Jarvis") -> bool:
+def is_goodbye(text: str, name: str = "Jarvis", aliases: tuple[str, ...] = ()) -> bool:
     """True when the whole (short) utterance is a way of ending the conversation."""
     norm = normalize_utterance(text)
     if not norm:
         return False
-    name_norm = normalize_utterance(name)
-    stripped = re.sub(rf"\b(ya |يا )?({re.escape(name_norm)}|jarvis|جارفيس)\b", "", norm).strip()
+    names = {normalize_utterance(n) for n in (name, *aliases, "jarvis", "جارفيس") if n}
+    alternation = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+    stripped = re.sub(rf"\b(ya |يا )?({alternation})\b", "", norm).strip()
+    stripped = re.sub(r"\s+", " ", stripped)
+    if stripped and stripped != norm and stripped in _GOODBYE_PHRASES:
+        return True
     if norm in _GOODBYE_PHRASES or norm in _EXACT_ONLY or stripped in _EXACT_ONLY:
         return True
     words = norm.split()

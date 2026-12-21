@@ -28,9 +28,15 @@ class Settings(BaseSettings):
 
     # ---- Jarvis ambient voice loop (feature 003). All optional. ----
     GROQ_VOICE_FALLBACK_MODEL: str = "whisper-large-v3-turbo"
-    JARVIS_NAME: str = "Jarvis"
-    JARVIS_VOICE_EN: str = "en-GB-RyanNeural,en-US-GuyNeural"
-    JARVIS_VOICE_AR: str = "ar-EG-SalmaNeural,ar-EG-ShakirNeural"
+    JARVIS_PERSONA: str = "salma"            # "salma" | "jarvis" (feature 004)
+    JARVIS_NAME: str | None = None           # None = the persona's name
+    JARVIS_VOICE_EN: str | None = None       # None = the persona's voices
+    JARVIS_VOICE_AR: str | None = None
+    JARVIS_CHECKINS: bool | None = None      # None = on for salma, off for jarvis
+    JARVIS_CHECKIN_MINUTES: float = 30.0
+    JARVIS_CHECKIN_JITTER_MINUTES: float = 5.0
+    JARVIS_CHECKIN_MAX_MINUTES: float = 120.0
+    JARVIS_QUIET_HOURS: str = "01:00-09:00"  # "off" to allow check-ins at any time
     JARVIS_GROQ_TTS_VOICE: str = "abdullah"
     JARVIS_FOLLOW_UP_SECONDS: float = 8.0
     JARVIS_LISTEN_TIMEOUT_SECONDS: float = 6.0

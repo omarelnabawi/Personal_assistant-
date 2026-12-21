@@ -138,10 +138,13 @@ class FallbackSpeaker:
                 logger.warning("[jarvis.tts] %s failed: %s", type(speaker).__name__, exc)
 
 
-def build_speaker(cfg, settings, player: Player | None) -> FallbackSpeaker:
+def build_speaker(cfg, settings, player: Player | None, persona=None) -> FallbackSpeaker:
+    """edge-tts (persona voices unless overridden) → Groq TTS → silent."""
+    voice_en = cfg.voice_en or (persona.voice_en if persona else "en-GB-RyanNeural")
+    voice_ar = cfg.voice_ar or (persona.voice_ar if persona else "ar-EG-SalmaNeural")
     speakers: list[Speaker] = []
     if player is not None:
-        speakers.append(EdgeSpeaker(cfg.voice_en, cfg.voice_ar, player))
+        speakers.append(EdgeSpeaker(voice_en, voice_ar, player))
         model = getattr(settings, "GROQ_SOUND_SPEECH_MODEL", "")
         if model:
             try:
