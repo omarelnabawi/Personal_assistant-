@@ -1,9 +1,9 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import field_validator
+from pydantic import SecretStr
 
 class Settings(BaseSettings):
-    GROQ_API_KEY: str
-    GOOGLE_API_KEY: str
+    GROQ_API_KEY: SecretStr
+    GOOGLE_API_KEY: SecretStr
     GROQ_FALLBACK_MODELS: str 
     GEMINI_FALLBACK_MODEL: str 
     Model_TEMPERATURE: float
@@ -11,8 +11,13 @@ class Settings(BaseSettings):
     Model_TOP_P: float 
     Model_FREQUENCY_PENALTY: float 
     Model_PRESENCE_PENALTY: float 
+    MAX_MESSAGES: int
+    KEEP_RECENT: int
+    local_user: str 
+    tavily_api_key: SecretStr
+    GROQ_VOICE_MODEL:str
 
-    model_config = SettingsConfigDict(env_file=".env",ignore_extra=True)
+    model_config = SettingsConfigDict(env_file=".env",extra="ignore")
 
     @property
     def fallback_models_list(self) -> list[str]:
