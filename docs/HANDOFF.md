@@ -1,6 +1,6 @@
 # Session Handoff — Personal Assistant
 
-**Last updated:** 2026-12-22 (V1 "Jarvis" pivot: constitution 1.1.0, V1 roadmap, feature 003 implemented on `V_1.0`)
+**Last updated:** 2026-12-22 (V1 "Jarvis" pivot; features 003 clap-to-wake and 004 Salma implemented on `V_1.0`; constitution 1.2.0)
 
 ## V1 status (read this first)
 
@@ -8,16 +8,20 @@
 - **Released:** `v0.2` "NORMAL_ASSISTANT" from branch `V_0.2` (PR #1 `V_0.2` → `main`, open).
 - **Direction:** Jarvis-style ambient assistant on the owner's Windows laptop; Egyptian Arabic +
   English; free/hybrid voice stack (owner decisions 2026-12-22, `specs/ROADMAP-V1.md`).
-- **Constitution:** amended to **1.1.0**: Windows native is the primary runtime for the voice
-  assistant; new Principle VIII "Ambient Listening Consent".
+- **Constitution:** amended to **1.1.0** (Windows native is the primary runtime for the voice
+  assistant; new Principle VIII "Ambient Listening Consent"), then **1.2.0** for 004.
 - **Feature 003 (clap-to-wake voice loop):** implemented in `src/jarvis/` + `src/jarvis_app.py`.
   Full suite **284/284** green, compileall clean. Simulated live check with real edge-tts speech and
   live Groq Whisper passed (`specs/003-jarvis-voice-loop/acceptance.md`).
-- **Blocked on a human:** live acceptance T040–T044 (mic + speakers on Windows), see
+- **Feature 004 (Salma):** default persona for `jarvis_app.py`: girlfriend persona prompt
+  (`src/prompt/personas.py`), varied phrases and female voices (`src/jarvis/persona.py`), background
+  memory update after each conversation (`src/jarvis/memory_sync.py`, `core.update_memory` with
+  `count_conversation=False`), check-ins every ~30 min with quiet hours and back-off
+  (`src/jarvis/checkin.py`). Suite **315/315**. Constitution **1.2.0** (persona honesty, check-in rules).
+- **Blocked on a human:** live acceptance 004 T025–T027 and 003 T040–T044 (mic + speakers on Windows), see
   `specs/003-jarvis-voice-loop/quickstart.md` §5.
 - **Owner questions** (defaults in use): `specs/ROADMAP-V1.md` → "Open owner questions".
-- **Next feature:** 004 persona, conversation flow and barge-in (or 005 wake word, if the owner
-  prefers). Run `/speckit.specify` with the prompt sketched in the V1 roadmap.
+- **Next feature:** 011 barge-in/streaming (or 005 wake word "سلمى", if the owner prefers). Run `/speckit.specify` with the prompt sketched in the V1 roadmap.
 - Interpreter for tests in WSL: `/home/omarelnabawi/miniconda3/envs/ai_agent/bin/python`.
   `edge-tts` is not installed in that env; tests don't need it (lazy import).
 

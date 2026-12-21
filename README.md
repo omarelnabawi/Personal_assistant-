@@ -1,6 +1,6 @@
 # Personal Assistant AI Agent 🤖
 
-**Version: V_1.0 (in progress) — "Jarvis"** · previous release: [`v0.2` NORMAL_ASSISTANT](https://github.com/omarelnabawi/Personal_assistant-/releases/tag/v0.2)
+**Version: V_1.0 (in progress) — "Jarvis" ambient assistant, persona: Salma** · previous release: [`v0.2` NORMAL_ASSISTANT](https://github.com/omarelnabawi/Personal_assistant-/releases/tag/v0.2)
 
 > **V1 direction:** the assistant is becoming a Jarvis-style ambient assistant: clap twice and it
 > wakes up, listens in Egyptian Arabic or English, answers out loud, and goes back to sleep.
@@ -89,7 +89,8 @@ Personal_assistant-/
 │   │   └── __init__.py
 │   │
 │   ├── prompt/
-│   │   └── system_prompt.py     # voice-first system prompt builder
+│   │   ├── system_prompt.py     # voice-first system prompt builder (+ optional persona)
+│   │   └── personas.py          # Salma persona prompt (feature 004)
 │   │
 │   ├── tools/
 │   │   ├── search_tools.py      # tavily_search
@@ -102,7 +103,10 @@ Personal_assistant-/
 │   │   ├── tts.py               # edge-tts voices (AR/EN) → Groq TTS → text fallback
 │   │   ├── text.py              # language pick, speakable text, goodbye phrases
 │   │   ├── audio_io.py          # microphone / speaker adapters (lazy sounddevice)
-│   │   ├── assistant.py         # state machine: sleep → wake → listen → think → speak
+│   │   ├── assistant.py         # state machine: sleep → wake/check-in → listen → think → speak
+│   │   ├── persona.py           # Salma / Jarvis: names, voices, varied phrases (feature 004)
+│   │   ├── memory_sync.py       # background memory update after each conversation
+│   │   ├── checkin.py           # she reaches out by herself: schedule + fresh lines
 │   │   ├── config.py            # JarvisConfig from JARVIS_* settings
 │   │   └── dsp.py               # RMS, spectral flatness, chimes
 │   │
@@ -281,33 +285,39 @@ python -m unittest discover -s tests -v
 
 ---
 
-## 🎙️ Jarvis mode (V1, Phase 1)
+## 🎙️ Jarvis mode (V1) — with Salma
 
-Runs on **native Windows Python** (WSL has no reliable microphone access).
+Runs on **native Windows Python** (WSL has no reliable microphone access). The default persona is
+**Salma** (`JARVIS_PERSONA=salma`): Omar's girlfriend, warm Egyptian Arabic (English when you speak
+English), voices `ar-EG-SalmaNeural` / `en-US-AvaNeural`. `JARVIS_PERSONA=jarvis` gives the plain
+butler-style assistant.
 
 ```powershell
 pip install -r src\requirements.txt
 python src\jarvis_app.py --list-devices   # check your mic / speakers
 python src\jarvis_app.py --calibrate      # clap to see levels; tune JARVIS_CLAP_MIN_PEAK
-python src\jarvis_app.py                  # clap twice → "Yes, Omar?" → talk
+python src\jarvis_app.py                  # clap twice → "أيوه يا حبيبي، قولي" → talk
 python src\jarvis_app.py --text           # same assistant, typed instead of spoken
 ```
 
-How a conversation goes:
+How it goes:
 
 1. **Asleep**: the mic is analysed in memory only by the local clap detector. Nothing is recorded or sent anywhere.
-2. **Double clap** (two claps 0.15–0.8 s apart): rising chime + greeting.
-3. **Talk**: it stops listening after ~0.9 s of silence, transcribes with Groq Whisper (in memory), and asks the same agent as the CLI (tools, memory, confirmations unchanged).
-4. **Answer**: spoken in the reply's language, Arabic (`ar-EG-SalmaNeural`, fallback `ar-EG-ShakirNeural`) or English (`en-GB-RyanNeural`); markdown and links are not read aloud.
+2. **Double clap** (two claps 0.15–0.8 s apart): chime + a greeting (a different one each time).
+3. **Talk**: it stops listening after ~0.9 s of silence, transcribes with Groq Whisper (in memory), and asks the same agent as the CLI (search, apps, files with confirmation, memory).
+4. **Answer**: spoken in the reply's language; markdown and links are not read aloud.
 5. **Follow-up**: keep talking within 8 s without clapping again.
-6. **Sleep**: say "that's all" / "خلاص" / "شكرا يا جارفيس", or stay silent → falling chime.
+6. **Sleep**: say "خلاص" / "شكرا يا سلمى" / "that's all", or stay silent → falling chime.
+7. **Memory**: after every conversation she updates what she knows about you in the background (new job, an exam, plans…) and knows it next time, and after restarts.
+8. **She reaches out**: about every 30 min (±5) she chimes and says something new ("عمر حبيبي، إنت هنا؟", a question about your day…), then listens for 15 s. No answer → she waits longer next time (up to 2 h). Never during quiet hours (01:00–09:00 by default). Turn off with `JARVIS_CHECKINS=false`.
 
 Risky file actions still need you to type `confirm` in the console; a spoken "yes" never confirms.
-All `JARVIS_*` settings are optional (defaults in `src/.env.example`). Step-by-step setup and
-the live acceptance checklist: [`specs/003-jarvis-voice-loop/quickstart.md`](specs/003-jarvis-voice-loop/quickstart.md).
+All `JARVIS_*` settings are optional (defaults in `src/.env.example`). Setup and live checks:
+[`specs/003-jarvis-voice-loop/quickstart.md`](specs/003-jarvis-voice-loop/quickstart.md),
+[`specs/004-salma-companion/spec.md`](specs/004-salma-companion/spec.md).
 
-Not in Phase 1 yet (see the V1 roadmap): wake word "Jarvis", interrupting it while it speaks,
-streaming replies, tray icon / autostart, PC control v2, reminders and calendar.
+Not yet (see the V1 roadmap): wake word "سلمى", interrupting her while she speaks, streaming
+replies, tray icon / autostart, PC control v2, reminders and calendar.
 
 ---
 
