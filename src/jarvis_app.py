@@ -163,13 +163,23 @@ def main(argv=None) -> int:
                     quiet_hours=cfg.quiet_hours,
                 )
                 composer = CheckinComposer(persona, generate=core.compose_line, owner=owner)
+                wake_word = None
+                if cfg.wake_word:
+                    from jarvis.wakeword import build_wake_word
+
+                    wake_word = build_wake_word(
+                        cfg.sample_rate,
+                        tuple(w.strip() for w in cfg.wake_words.split(",") if w.strip()),
+                        cfg.wake_word_threshold, settings.JARVIS_WAKE_WORD_MODEL,
+                    )
                 assistant = JarvisAssistant(
                     cfg, mic, build_transcriber(settings), CoreAgent(), speaker, play=player,
-                    checkins=checkins, composer=composer, **common,
+                    checkins=checkins, composer=composer, wake_word=wake_word, **common,
                 )
                 when = (f" She checks in about every {cfg.checkin_minutes:g} min "
                         f"(quiet hours {cfg.quiet_hours})." if cfg.checkins else "")
-                print(f"{persona.name} is asleep. Clap twice to wake her up.{when} Ctrl+C to quit.")
+                how = f"Clap twice or say \"{persona.name}\"" if wake_word else "Clap twice"
+                print(f"{persona.name} is asleep. {how} to wake her up.{when} Ctrl+C to quit.")
                 assistant.run(max_wakes=1 if args.once else None)
             finally:
                 mic.stop()

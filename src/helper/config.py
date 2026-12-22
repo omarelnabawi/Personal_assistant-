@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     JARVIS_NAME: str | None = None           # None = the persona's name
     JARVIS_VOICE_EN: str | None = None       # None = the persona's voices
     JARVIS_VOICE_AR: str | None = None
+    JARVIS_WAKE_WORD: bool = True            # also wake on "سلمى" (offline, feature 005)
+    JARVIS_WAKE_WORDS: str = "salma"   # what the offline model hears for سلمى
+    JARVIS_WAKE_WORD_THRESHOLD: float = 0.7
+    JARVIS_WAKE_WORD_MODEL: str | None = None  # folder of a Vosk model; None = auto-download
     JARVIS_CHECKINS: bool | None = None      # None = on for salma, off for jarvis
     JARVIS_CHECKIN_MINUTES: float = 30.0
     JARVIS_CHECKIN_JITTER_MINUTES: float = 5.0

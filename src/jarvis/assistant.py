@@ -80,6 +80,7 @@ class JarvisAssistant:
         snapshot: Callable[[], list] | None = None,
         checkins: CheckinScheduler | None = None,
         composer: CheckinComposer | None = None,
+        wake_word=None,
     ):
         self.cfg = cfg
         self.source = source
@@ -95,6 +96,7 @@ class JarvisAssistant:
         self.snapshot = snapshot
         self.checkins = checkins
         self.composer = composer
+        self.wake_word = wake_word  # optional WakeWordDetector (feature 005)
         self.clap = ClapDetector(cfg)
         self.language = self.persona.default_language
         self.state = JarvisState.SLEEPING
@@ -155,9 +157,9 @@ class JarvisAssistant:
     # ------------------------------------------------------------------ main loop
 
     def run(self, max_wakes: int | None = None) -> int:
-        """Sleep until a double clap (or a check-in is due), converse, repeat.
+        """Sleep until a double clap or the wake word (or a check-in is due), converse, repeat.
 
-        Returns the number of conversations started by the user's claps.
+        Returns the number of conversations the user started.
         """
         if self.source is None:
             raise RuntimeError("run() needs an audio source; use respond() for text mode")
@@ -167,7 +169,11 @@ class JarvisAssistant:
             if self._stop:
                 break
             event = self.clap.process(frame)
+            if self.wake_word is not None:
+                heard = self.wake_word.process(frame)
+                event = event or heard
             if event is not None:
+                logger.info("[jarvis] wake by %s", event.source)
                 self.handle_wake(event)
                 wakes += 1
                 if self._stop or (max_wakes is not None and wakes >= max_wakes):
@@ -216,6 +222,8 @@ class JarvisAssistant:
     def _go_to_sleep(self, spoke: int) -> None:
         self._chime("sleep")
         self.clap.reset()
+        if self.wake_word is not None:
+            self.wake_word.reset()
         if self.source is not None:
             self.source.flush()
         if spoke:

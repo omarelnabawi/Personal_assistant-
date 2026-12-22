@@ -43,6 +43,11 @@ class JarvisConfig:
     follow_up_s: float = 8.0
     chimes: bool = True
 
+    # Wake word (feature 005): local Vosk keyword spotting, in addition to claps
+    wake_word: bool = True
+    wake_words: str = "salma"
+    wake_word_threshold: float = 0.7
+
     # Check-ins (feature 004): the assistant reaches out on its own
     checkins: bool = False
     checkin_minutes: float = 30.0
@@ -83,6 +88,9 @@ class JarvisConfig:
             listen_timeout_s=float(get("JARVIS_LISTEN_TIMEOUT_SECONDS", base.listen_timeout_s)),
             follow_up_s=float(get("JARVIS_FOLLOW_UP_SECONDS", base.follow_up_s)),
             chimes=bool(get("JARVIS_CHIMES", base.chimes)),
+            wake_word=bool(get("JARVIS_WAKE_WORD", base.wake_word)),
+            wake_words=str(get("JARVIS_WAKE_WORDS", base.wake_words)),
+            wake_word_threshold=float(get("JARVIS_WAKE_WORD_THRESHOLD", base.wake_word_threshold)),
             checkins=bool(get("JARVIS_CHECKINS", persona == "salma")),
             checkin_minutes=float(get("JARVIS_CHECKIN_MINUTES", base.checkin_minutes)),
             checkin_jitter_minutes=float(get("JARVIS_CHECKIN_JITTER_MINUTES", base.checkin_jitter_minutes)),

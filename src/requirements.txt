@@ -11,5 +11,6 @@ sounddevice==0.5.5
 numpy==2.4.6
 soundfile==0.13.1
 edge-tts==7.4.2   # Jarvis voices (feature 003)
+vosk==0.3.45      # offline wake word "سلمى" (feature 005)
 fastapi 
 uvicorn
