@@ -20,6 +20,10 @@
   (`src/jarvis/checkin.py`). Suite **315/315**. Constitution **1.2.0** (persona honesty, check-in rules).
 - **Feature 005 (wake word):** "سلمى" wakes her as well as two claps; offline Vosk keyword spotting
   (`src/jarvis/wakeword.py`, grammar `["salma","[unk]"]`, threshold 0.7). Suite **324/324**.
+- **Native Windows (2026-12-22):** Python 3.13.17 per-user + `.venv` in the repo root, requirements installed,
+  Vosk model downloaded, Salma starts (`.venv\Scripts\python src\jarvis_app.py`). The secure file tools
+  fail closed on Windows (no `O_NOFOLLOW`/`dir_fd`); `core.init` now logs and continues. Porting them is a
+  roadmap item. 122 file-ops tests error under Windows Python for the same reason (WSL suite: 327/327).
 - **Blocked on a human:** live acceptance 005 T008, 004 T025–T027 and 003 T040–T044 (mic + speakers on Windows), see
   `specs/003-jarvis-voice-loop/quickstart.md` §5.
 - **Owner questions** (defaults in use): `specs/ROADMAP-V1.md` → "Open owner questions".

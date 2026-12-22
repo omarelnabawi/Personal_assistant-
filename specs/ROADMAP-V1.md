@@ -122,6 +122,9 @@ Built with Vosk keyword spotting ("سلمى" / "Salma"), see `specs/005-wake-wor
 
 ## 006 — Windows PC control v2
 
+- **First:** port the secure workspace file tools to native Windows (today they fail closed: no
+  `O_NOFOLLOW`/`dir_fd`). Needs a Windows-safe design for symlink/junction/reparse-point checks.
+
 - Open/close apps by friendly name from an editable allow-list (`apps.yaml`), open websites,
   media keys (play/pause/next), volume up/down/mute, lock screen, screenshot to workspace.
 - Built on the generic confirmation framework (old roadmap 006): closing apps, shutdown, sleep

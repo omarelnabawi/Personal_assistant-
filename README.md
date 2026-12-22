@@ -320,6 +320,9 @@ All `JARVIS_*` settings are optional (defaults in `src/.env.example`). Setup and
 (Vosk); the 40 MB model downloads to `src/data/models/` on first run. Turn it off with `JARVIS_WAKE_WORD=false`.
 Similar names ("سلمان") may wake her by mistake; raise `JARVIS_WAKE_WORD_THRESHOLD` if so.
 
+**Windows note:** the workspace file tools (create/read/update/delete files) need `O_NOFOLLOW`/`dir_fd`,
+which native Windows lacks, so they are disabled there for now; everything else works.
+
 Not yet (see the V1 roadmap): interrupting her while she speaks, streaming
 replies, tray icon / autostart, PC control v2, reminders and calendar.
 
