@@ -56,7 +56,7 @@ earlier versions are reused unchanged.
 
 ```
 J0  Hear me & answer me     →  003  (Phase 1 — built overnight)
-J1  Feels alive            →  004 (Salma ✅), 005, 011
+J1  Feels alive            →  004 (Salma ✅), 005 (wake word ✅), 011
 J2  Does things for me      →  006, 007
 J3  Always there            →  008, 009
 J4  Polish                  →  010 (optional HUD)
@@ -111,7 +111,9 @@ Built 2026-12-22, full spec in `specs/004-salma-companion/`.
 sentence while the rest is generated (first audio < 2.5 s); greetings that know the time of day and
 how long since the last talk; filler lines while a tool runs.
 
-## 005 — Wake word (local)
+## 005 — Wake word (local) ✅ built 2026-12-22
+
+Built with Vosk keyword spotting ("سلمى" / "Salma"), see `specs/005-wake-word/`. Original sketch:
 
 - openWakeWord (ONNX, runs on CPU, offline) with the built-in "hey jarvis" model first;
   custom Arabic-friendly name later.

@@ -18,10 +18,12 @@
   memory update after each conversation (`src/jarvis/memory_sync.py`, `core.update_memory` with
   `count_conversation=False`), check-ins every ~30 min with quiet hours and back-off
   (`src/jarvis/checkin.py`). Suite **315/315**. Constitution **1.2.0** (persona honesty, check-in rules).
-- **Blocked on a human:** live acceptance 004 T025–T027 and 003 T040–T044 (mic + speakers on Windows), see
+- **Feature 005 (wake word):** "سلمى" wakes her as well as two claps; offline Vosk keyword spotting
+  (`src/jarvis/wakeword.py`, grammar `["salma","[unk]"]`, threshold 0.7). Suite **324/324**.
+- **Blocked on a human:** live acceptance 005 T008, 004 T025–T027 and 003 T040–T044 (mic + speakers on Windows), see
   `specs/003-jarvis-voice-loop/quickstart.md` §5.
 - **Owner questions** (defaults in use): `specs/ROADMAP-V1.md` → "Open owner questions".
-- **Next feature:** 011 barge-in/streaming (or 005 wake word "سلمى", if the owner prefers). Run `/speckit.specify` with the prompt sketched in the V1 roadmap.
+- **Next feature:** desktop app + settings page for API keys (proposed to the owner), or 011 barge-in/streaming. Run `/speckit.specify` with the prompt sketched in the V1 roadmap.
 - Interpreter for tests in WSL: `/home/omarelnabawi/miniconda3/envs/ai_agent/bin/python`.
   `edge-tts` is not installed in that env; tests don't need it (lazy import).
 

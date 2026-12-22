@@ -316,7 +316,11 @@ All `JARVIS_*` settings are optional (defaults in `src/.env.example`). Setup and
 [`specs/003-jarvis-voice-loop/quickstart.md`](specs/003-jarvis-voice-loop/quickstart.md),
 [`specs/004-salma-companion/spec.md`](specs/004-salma-companion/spec.md).
 
-Not yet (see the V1 roadmap): wake word "سلمى", interrupting her while she speaks, streaming
+**Wake word:** besides two claps, saying "سلمى" / "Salma" / "Hey Salma" wakes her. Detection is offline
+(Vosk); the 40 MB model downloads to `src/data/models/` on first run. Turn it off with `JARVIS_WAKE_WORD=false`.
+Similar names ("سلمان") may wake her by mistake; raise `JARVIS_WAKE_WORD_THRESHOLD` if so.
+
+Not yet (see the V1 roadmap): interrupting her while she speaks, streaming
 replies, tray icon / autostart, PC control v2, reminders and calendar.
 
 ---
