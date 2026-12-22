@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
-from file_ops import get_service
+from file_ops import ErrorCode, ToolError, get_service
 
 # -------------------------------------
 
@@ -142,7 +142,14 @@ def init(interactive: bool = False, create_sound_folder: bool = False,
     # File operations are only valid inside the managed workspace.  Provision
     # and validate it during explicit startup rather than at import time.
     service = get_service()
-    service.ensure_workspace()
+    try:
+        service.ensure_workspace()
+    except ToolError as exc:
+        if exc.code is not ErrorCode.UNSUPPORTED_PLATFORM:
+            raise
+        # Native Windows has no O_NOFOLLOW/dir_fd, so the secure file tools
+        # refuse (fail closed). Everything else keeps working.
+        logger.warning("File tools are disabled on this platform (no secure file operations).")
     service.reset_session()
     begin_turn()
 

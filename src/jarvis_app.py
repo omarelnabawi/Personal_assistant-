@@ -91,8 +91,18 @@ def text_loop(assistant, read=None, memory_every: int = 3) -> None:
             assistant._sync_memory()
 
 
+def _utf8_console() -> None:
+    """Arabic and emoji must not crash printing on a Windows code-page console."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv=None) -> int:
     args = parse_args(argv)
+    _utf8_console()
 
     if args.list_devices:
         from jarvis.audio_io import list_devices
