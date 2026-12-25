@@ -143,6 +143,8 @@ mnesia/
 rabbitmq/
 rabbitmq-data/
 
+# user data 
+src/data/*
 # ActiveMQ
 activemq-data/
 
@@ -218,3 +220,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+src/config/__init__.py
+src/config/settings.py
