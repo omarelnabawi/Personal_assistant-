@@ -1,0 +1,4 @@
+# Store text files with LF. Files already stored with CRLF are converted when next edited.
+* text=auto
+# Checksummed third-party files: never change their bytes.
+src/web/vendor/** -text

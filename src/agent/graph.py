@@ -1,5 +1,5 @@
 from langgraph.graph import StateGraph, START, END
-from tools import get_search_tools, DEVICE_CONTROL_TOOLS, FILE_OPERATION_TOOLS
+from tools import get_search_tools, DEVICE_CONTROL_TOOLS, FILE_OPERATION_TOOLS, SYSTEM_STATUS_TOOLS
 from langgraph.prebuilt import ToolNode, tools_condition
 from functools import partial
 
@@ -11,7 +11,12 @@ from agent import AgentState, call_model, summarize_if_needed
 
 
 def build_graph(settings):
-    tools = get_search_tools(settings) + DEVICE_CONTROL_TOOLS + FILE_OPERATION_TOOLS
+    tools = (
+        get_search_tools(settings)
+        + DEVICE_CONTROL_TOOLS
+        + SYSTEM_STATUS_TOOLS
+        + FILE_OPERATION_TOOLS
+    )
 
     workflow = StateGraph(AgentState)
 
