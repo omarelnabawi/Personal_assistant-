@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import fs
 from .errors import ErrorCode, ToolError
 from .paths import (
     MAX_FILE_BYTES,
@@ -98,7 +99,7 @@ def _errno_error(exc: OSError, operation: str, path: str | None) -> ToolError:
 
 
 class ManagedWorkspace:
-    """All file access goes through directory file descriptors."""
+    """All file access goes through directory file descriptors (see ``fs``)."""
 
     def __init__(
         self,
@@ -144,7 +145,7 @@ class ManagedWorkspace:
                     path=None,
                     details={"reason": "parent_unreadable"},
                 ) from exc
-            if stat.S_ISLNK(st.st_mode):
+            if stat.S_ISLNK(st.st_mode) or os.path.isjunction(candidate):
                 raise ToolError(
                     ErrorCode.WORKSPACE_UNAVAILABLE,
                     path=None,
@@ -152,22 +153,15 @@ class ManagedWorkspace:
                 )
 
     def ensure(self) -> Path:
-        # Secure operations are anchored with dir_fd and O_NOFOLLOW.  Never
-        # fall back to path-based access when the platform cannot provide them.
-        if not isinstance(getattr(os, "O_NOFOLLOW", None), int) or not isinstance(
-            getattr(os, "O_DIRECTORY", None), int
-        ):
+        # Secure operations are anchored to an open directory and never follow
+        # links.  Never fall back to path-based access when the platform
+        # cannot provide that.
+        reason = fs.unsupported_reason()
+        if reason is not None:
             raise ToolError(
                 ErrorCode.UNSUPPORTED_PLATFORM,
                 path=None,
-                details={"reason": "missing_open_flags"},
-            )
-        supports_dir_fd = getattr(os, "supports_dir_fd", set())
-        if supports_dir_fd and os.open not in supports_dir_fd:
-            raise ToolError(
-                ErrorCode.UNSUPPORTED_PLATFORM,
-                path=None,
-                details={"reason": "dir_fd_not_supported"},
+                details={"reason": reason},
             )
         self._reject_symlinked_ancestors()
         if not self.root.exists():
@@ -183,7 +177,11 @@ class ManagedWorkspace:
             st = self.root.lstat()
         except OSError as exc:
             raise ToolError(ErrorCode.WORKSPACE_UNAVAILABLE, path=None) from exc
-        if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+        if (
+            stat.S_ISLNK(st.st_mode)
+            or os.path.isjunction(self.root)
+            or not stat.S_ISDIR(st.st_mode)
+        ):
             raise ToolError(
                 ErrorCode.WORKSPACE_UNAVAILABLE,
                 path=None,
@@ -196,7 +194,7 @@ class ManagedWorkspace:
                 details={"reason": "not_writable"},
             )
         try:
-            fd = os.open(str(self.root), os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0))
+            fd = fs.open_root(str(self.root))
         except OSError as exc:
             raise ToolError(ErrorCode.WORKSPACE_UNAVAILABLE, path=None) from exc
         except (TypeError, NotImplementedError, AttributeError) as exc:
@@ -215,10 +213,8 @@ class ManagedWorkspace:
 
     def _open_root(self) -> int:
         self.ensure()
-        flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_CLOEXEC", 0)
-        flags |= getattr(os, "O_NOFOLLOW", 0)
         try:
-            return os.open(str(self.root), flags)
+            return fs.open_root(str(self.root))
         except OSError as exc:
             raise ToolError(ErrorCode.WORKSPACE_UNAVAILABLE, path=None) from exc
         except (TypeError, NotImplementedError, AttributeError) as exc:
@@ -236,7 +232,7 @@ class ManagedWorkspace:
         try:
             for segment in parents:
                 try:
-                    segment_st = os.stat(segment, dir_fd=fd, follow_symlinks=False)
+                    segment_st = fs.lstat(segment, dir_fd=fd)
                 except FileNotFoundError:
                     segment_st = None
                 except OSError as exc:
@@ -252,19 +248,12 @@ class ManagedWorkspace:
                     if not stat.S_ISDIR(segment_st.st_mode):
                         raise ToolError(ErrorCode.NOT_A_REGULAR_FILE)
                 try:
-                    child = os.open(
-                        segment,
-                        os.O_RDONLY
-                        | getattr(os, "O_DIRECTORY", 0)
-                        | getattr(os, "O_CLOEXEC", 0)
-                        | getattr(os, "O_NOFOLLOW", 0),
-                        dir_fd=fd,
-                    )
+                    child = fs.open_dir(segment, dir_fd=fd)
                 except FileNotFoundError:
                     if not create:
-                        raise ToolError(ErrorCode.NOT_FOUND)
+                        raise ToolError(ErrorCode.NOT_FOUND) from None
                     try:
-                        os.mkdir(segment, mode=0o700, dir_fd=fd)
+                        fs.mkdir(segment, dir_fd=fd)
                     except FileExistsError:
                         pass
                     except OSError as exc:
@@ -275,14 +264,7 @@ class ManagedWorkspace:
                             details={"reason": "dir_fd_not_supported"},
                         ) from exc
                     try:
-                        child = os.open(
-                            segment,
-                            os.O_RDONLY
-                            | getattr(os, "O_DIRECTORY", 0)
-                            | getattr(os, "O_CLOEXEC", 0)
-                            | getattr(os, "O_NOFOLLOW", 0),
-                            dir_fd=fd,
-                        )
+                        child = fs.open_dir(segment, dir_fd=fd)
                     except OSError as exc:
                         if exc.errno == errno.ELOOP:
                             raise ToolError(ErrorCode.SYMLINK_VIOLATION) from exc
@@ -315,7 +297,7 @@ class ManagedWorkspace:
     @staticmethod
     def _lstat_at(fd: int, name: str) -> os.stat_result:
         try:
-            return os.stat(name, dir_fd=fd, follow_symlinks=False)
+            return fs.lstat(name, dir_fd=fd)
         except (TypeError, NotImplementedError, AttributeError) as exc:
             raise ToolError(
                 ErrorCode.UNSUPPORTED_PLATFORM,
@@ -364,9 +346,8 @@ class ManagedWorkspace:
             raise ToolError(ErrorCode.SYMLINK_VIOLATION, path=path)
         if not stat.S_ISREG(st.st_mode):
             raise ToolError(ErrorCode.NOT_A_REGULAR_FILE, path=path)
-        flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
         try:
-            entry_fd = os.open(name, flags, dir_fd=fd)
+            entry_fd = fs.open_file(name, os.O_RDONLY, dir_fd=fd)
         except OSError as exc:
             if exc.errno == errno.ELOOP:
                 raise ToolError(ErrorCode.SYMLINK_VIOLATION, path=path) from exc
@@ -450,15 +431,9 @@ class ManagedWorkspace:
                 details={"limit_bytes": MAX_FILE_BYTES},
             )
         temp_name = f".tmp-{secrets.token_hex(16)}"
-        flags = (
-            os.O_CREAT
-            | os.O_EXCL
-            | os.O_WRONLY
-            | getattr(os, "O_CLOEXEC", 0)
-            | getattr(os, "O_NOFOLLOW", 0)
-        )
+        flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
         try:
-            tmp_fd = os.open(temp_name, flags, 0o600, dir_fd=fd)
+            tmp_fd = fs.open_file(temp_name, flags, 0o600, dir_fd=fd)
         except OSError as exc:
             raise _errno_error(exc, "write", None) from exc
         except (TypeError, NotImplementedError, AttributeError) as exc:
@@ -486,13 +461,13 @@ class ManagedWorkspace:
             return temp_name, self._written_state(fst, data)
         except OSError as exc:
             try:
-                os.unlink(temp_name, dir_fd=fd)
+                fs.unlink(temp_name, dir_fd=fd, ignore_readonly=True)
             except OSError:
                 pass
             raise _errno_error(exc, "write", None) from exc
         except Exception:
             try:
-                os.unlink(temp_name, dir_fd=fd)
+                fs.unlink(temp_name, dir_fd=fd, ignore_readonly=True)
             except OSError:
                 pass
             raise
@@ -616,7 +591,7 @@ class ManagedWorkspace:
                 },
             )
         try:
-            os.unlink(name, dir_fd=fd)
+            fs.unlink(name, dir_fd=fd)
             self._fsync_dir(fd)
             try:
                 self._lstat_at(fd, name)
@@ -629,7 +604,7 @@ class ManagedWorkspace:
                         "rolled_back": True,
                         "rollback_code": "cleaned_created_target",
                     },
-                )
+                ) from None
             raise ToolError(
                 ErrorCode.ROLLBACK_FAILED,
                 path=path,
@@ -675,7 +650,7 @@ class ManagedWorkspace:
             temp_name, written = self._write_temp(fd, data)
             try:
                 try:
-                    os.link(temp_name, name, src_dir_fd=fd, dst_dir_fd=fd, follow_symlinks=False)
+                    fs.link(temp_name, name, dir_fd=fd)
                 except FileExistsError as exc:
                     # A target appeared after the pre-check.  Classify the
                     # current entry without ever following it.
@@ -698,7 +673,7 @@ class ManagedWorkspace:
                     ) from exc
                 finally:
                     try:
-                        os.unlink(temp_name, dir_fd=fd)
+                        fs.unlink(temp_name, dir_fd=fd, ignore_readonly=True)
                     except OSError:
                         pass
                 try:
@@ -816,10 +791,10 @@ class ManagedWorkspace:
                             "observed_sha256": confirm_state.content_sha256,
                         },
                     )
-                os.rename(temp_name, name, src_dir_fd=fd, dst_dir_fd=fd)
+                fs.rename(temp_name, name, dir_fd=fd)
             finally:
                 try:
-                    os.unlink(temp_name, dir_fd=fd)
+                    fs.unlink(temp_name, dir_fd=fd, ignore_readonly=True)
                 except OSError:
                     pass
             self._fsync_dir(fd)
@@ -905,7 +880,7 @@ class ManagedWorkspace:
                         details={"reason": "content_hash_mismatch"},
                     )
                 try:
-                    os.rename(temp_name, name, src_dir_fd=fd, dst_dir_fd=fd)
+                    fs.rename(temp_name, name, dir_fd=fd)
                 except OSError as exc:
                     raise _errno_error(exc, "update", path) from exc
                 except (TypeError, NotImplementedError, AttributeError) as exc:
@@ -916,7 +891,7 @@ class ManagedWorkspace:
                     ) from exc
                 finally:
                     try:
-                        os.unlink(temp_name, dir_fd=fd)
+                        fs.unlink(temp_name, dir_fd=fd, ignore_readonly=True)
                     except OSError:
                         pass
                 try:
@@ -955,7 +930,7 @@ class ManagedWorkspace:
                     details={"reason": "content_hash_mismatch"},
                 )
             try:
-                os.unlink(name, dir_fd=fd)
+                fs.unlink(name, dir_fd=fd)
             except FileNotFoundError as exc:
                 raise ToolError(ErrorCode.STALE_TARGET, path=path, details={"reason": "target_missing"}) from exc
             except OSError as exc:

@@ -225,12 +225,13 @@ class SessionScopedSettingsTests(unittest.TestCase):
         # FR-034: settings never reach cookies, localStorage, or
         # sessionStorage.  (sessionStorage.removeItem exists only to purge
         # the legacy confirmation-token key — never to store settings.)
-        js = (ROOT / "src" / "web" / "app.js").read_text(encoding="utf-8")
-        html = (ROOT / "src" / "web" / "index.html").read_text(encoding="utf-8")
-        for source in (js, html):
-            self.assertNotIn("localStorage", source)
-            self.assertNotIn("document.cookie", source)
-        self.assertNotIn("sessionStorage.setItem", js)
+        web = ROOT / "src" / "web"
+        for path in ["js/assistant.js", "index.html"]:
+            source = (web / path).read_text(encoding="utf-8")
+            with self.subTest(path=path):
+                self.assertNotIn("localStorage", source)
+                self.assertNotIn("document.cookie", source)
+                self.assertNotIn("sessionStorage.setItem", source)
 
 
 class ConversationResetIntegrationTests(unittest.TestCase):

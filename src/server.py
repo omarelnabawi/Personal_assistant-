@@ -1,3 +1,4 @@
+import mimetypes
 import re
 import threading
 from contextlib import asynccontextmanager
@@ -27,6 +28,7 @@ from file_ops.errors import ErrorCode, ToolError
 from file_ops.paths import normalize_relative_path
 from helper import logger
 from helper.concurrency import enforce_single_worker
+from metrics import get_metrics_service
 
 # -------------------------------------
 
@@ -257,8 +259,54 @@ def cancel_pending_action(token: str, req: CancelRequest | None = None):
     return _json(result)
 
 
+_LOCAL_HOSTS = {"127.0.0.1", "localhost"}
+
+
+@app.get("/metrics")
+def metrics(request: Request):
+    """Return the PC's live readings to a page on this machine only."""
+
+    # A website can point its own name at 127.0.0.1; its Host header gives it away.
+    if request.url.hostname not in _LOCAL_HOSTS:
+        return _json({"error": "forbidden_host"}, 403)
+    service = get_metrics_service()
+    if not service.supported:
+        return _json({"state": "unsupported"})
+    snapshot = service.latest()
+    if snapshot is None:
+        return _json({"state": "starting"})
+    return _json({"state": "ok", **snapshot})
+
+
+# Windows takes file types from the registry, where another program may have
+# changed them.  Browsers refuse scripts and WebAssembly with a wrong type.
+for _type, _suffix in (
+    ("text/javascript", ".js"),
+    ("text/javascript", ".mjs"),
+    ("application/wasm", ".wasm"),
+    ("font/woff2", ".woff2"),
+):
+    mimetypes.add_type(_type, _suffix)
+
+# The page and its tracking worker may talk to this server only, so camera
+# frames cannot leave the machine even if a bundled library tried to send them.
+_PAGE_POLICY = (
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
+
+
+class _WebFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Content-Security-Policy"] = _PAGE_POLICY
+        response.headers["Cache-Control"] = "no-cache"  # revalidate, so updates show at once
+        return response
+
+
 # لازم يكون آخر سطر: الـ mount على "/" بياخد أي مسار مش متعرّف قبله
-app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+app.mount("/", _WebFiles(directory=WEB_DIR, html=True), name="web")
 
 
 def _uvicorn_launch_kwargs() -> dict[str, Any]:

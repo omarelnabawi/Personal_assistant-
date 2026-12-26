@@ -23,6 +23,7 @@ import agent.nodes as agent_nodes  # noqa: E402
 from tests.test_file_ops_support import temporary_service  # noqa: E402
 import file_ops  # noqa: E402
 from prompt import SystemPrompt  # noqa: E402
+from tools.device_control import APP_WHITELIST  # noqa: E402
 from tools.file_operations import (  # noqa: E402
     CreateFileInput,
     DeleteFileInput,
@@ -437,10 +438,7 @@ class ScriptedToolSelectionTests(unittest.TestCase):
             )
 
         popen.assert_called_once()
-        self.assertEqual(
-            popen.call_args.args[0],
-            ["wslview", "https://www.google.com"],
-        )
+        self.assertEqual(popen.call_args.args[0], APP_WHITELIST["browser"])
 
     def test_general_chat_does_not_execute_a_tool(self):
         result, model_calls = self._run(

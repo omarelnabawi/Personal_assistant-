@@ -197,4 +197,5 @@ remediation status say released with links to evidence.
 - Voice cannot be automated on CI runners; manual evidence is acceptable for T068.
 - The scripted fake model used by existing agent tests can be reused for browser acceptance.
 - Single owner; the project stays localhost-only and unauthenticated (constitution II).
-- Out of scope: deployment, containerization, release packaging, multi-OS CI matrices.
+- Out of scope: deployment, containerization, release packaging. (Multi-OS CI was out of scope here;
+  the native Windows feature, 016, added a Windows test job on 2026-12-26.)

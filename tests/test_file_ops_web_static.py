@@ -1,8 +1,7 @@
-"""Static web-client assertions (US3)."""
+"""Static web-client assertions (US3), against the Jarvis page."""
 
 from __future__ import annotations
 
-import re
 import unittest
 from pathlib import Path
 
@@ -12,9 +11,9 @@ WEB = ROOT / "src" / "web"
 
 class WebStaticTests(unittest.TestCase):
     def setUp(self):
-        self.js = (WEB / "app.js").read_text(encoding="utf-8")
+        self.js = (WEB / "js" / "assistant.js").read_text(encoding="utf-8")
         self.html = (WEB / "index.html").read_text(encoding="utf-8")
-        self.css = (WEB / "style.css").read_text(encoding="utf-8")
+        self.css = (WEB / "jarvis.css").read_text(encoding="utf-8")
 
     def test_keyword_hitl_bypass_is_removed(self):
         self.assertNotIn("triggerHitlPrompt", self.js)
@@ -24,7 +23,7 @@ class WebStaticTests(unittest.TestCase):
     def test_preview_is_rendered_as_text_not_html(self):
         self.assertIn("hitlPreview.textContent", self.js)
         self.assertNotIn("hitlPreview.innerHTML", self.js)
-        self.assertIn('<pre class="hitl-preview" id="hitlPreview" dir="ltr">', self.html)
+        self.assertIn('<pre class="hitl-preview" id="hitlPreview" dir="ltr"', self.html)
 
     def test_confirmation_tokens_are_not_persisted(self):
         self.assertNotIn("confirmationMetadata", self.js)
@@ -85,16 +84,14 @@ class WebStaticTests(unittest.TestCase):
         self.assertNotIn("innerHTML", renderer)
         # The card gains a distinct create styling (T085).
         self.assertIn("hitl-create", self.js)
-        self.assertIn(".hitl-banner.hitl-create", self.css)
+        self.assertIn(".card.hitl-create", self.css)
 
     def test_new_chat_resets_both_toggles_to_defaults(self):
-        handler = self.js.split("newChatBtn.addEventListener", 1)[1].split(
-            "// Google Sign-In", 1
-        )[0]
+        handler = self.js.split("$('newChatBtn').addEventListener", 1)[1].split("greet();", 1)[0]
         self.assertIn("toggleAutoWrite.checked = true", handler)
         self.assertIn("toggleAutoDelete.checked = true", handler)
-        self.assertIn("sessionSettings.allow_create = true", handler)
-        self.assertIn("sessionSettings.allow_delete = true", handler)
+        # Copies both switches into the state that /chat sends.
+        self.assertIn("applyPermissions()", handler)
 
     def test_operation_disabled_is_surfaced_as_assistant_message(self):
         # T083: a disabled refusal becomes an assistant message and never
@@ -123,8 +120,7 @@ class WebStaticTests(unittest.TestCase):
 
     def test_refresh_drops_confirmation_and_requires_re_request(self):
         self.assertIn("أعد طلب العملية", self.html)
-        self.assertIn('class="hitl-refresh-note"', self.html)
-        self.assertIn(".hitl-refresh-note", self.css)
+        self.assertIn('hitl-refresh-note"', self.html)
         self.assertIn("memory-only", self.js)
         self.assertIn("A refresh drops the card", self.js)
 
@@ -134,9 +130,9 @@ class WebStaticTests(unittest.TestCase):
         self.assertNotIn("document.cookie", self.js)
 
     def test_voice_turn_does_not_confirm(self):
-        voice = self.js.split("async function handleVoiceCallInput", 1)[1].split("// Chat & Messaging Logic", 1)[0]
+        voice = self.js.split("function listen()", 1)[1].split("function setListening", 1)[0]
         self.assertNotIn("postConfirmation", voice)
-        self.assertIn("renderConfirmationQueue", voice)
+        self.assertIn("sendMessage(heard)", voice)
         self.assertIn("spoken", self.js.lower())
 
 
