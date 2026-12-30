@@ -1,0 +1,2 @@
+-r src/requirements.txt
+ruff==0.17.8

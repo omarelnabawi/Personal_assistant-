@@ -52,6 +52,11 @@ M4  Beyond localhost      →  009 (only if needed)
 | 008 | Email assistant (read, draft, send with confirmation) | M3 | 006, 007 | L | — |
 | 009 | Authentication & remote access | M4 | 003, 006 | L | E-01, D-05 |
 
+Proposed separate track: 010–015, hands + voice 3D studio. See [STUDIO_ROADMAP.md](STUDIO_ROADMAP.md).
+
+Proposed separate track: 016–021, Windows app with PC metrics and control, plus Android remote.
+See [JARVIS_ROADMAP.md](JARVIS_ROADMAP.md).
+
 Cross-cutting (folded into whichever feature touches the code first): observability and cost
 tracking per turn, `personal_info_sehema.py` → `personal_info_schema.py` rename, README drift (D-08).
 
@@ -69,6 +74,9 @@ tracking per turn, `personal_info_sehema.py` → `personal_info_schema.py` renam
 - GitHub Actions: `unittest` + `compileall` + `ruff` on every PR, Python 3.13.
 - Pin `fastapi` and `uvicorn` in `src/requirements.txt`; split `requirements-dev.txt`.
 - Replace `src/test.py` (manual Tavily script) with a documented `scripts/smoke_live.py`.
+
+**Status (2026-12-26):** the last three items are implemented, and the tests also run on Windows. Open:
+browser acceptance, voice checklist, and making the checks required on `main`.
 
 **Out of scope:** new features.
 

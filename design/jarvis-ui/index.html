@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نموذج واجهة المساعد</title>
+<meta name="claude:search" content="Interactive Arabic mock-up of a Jarvis-style desktop assistant with sample data. A glowing core sits inside concentric gauges for processor, memory, storage and graphics, with chat and a typing confirmation card beside it. Buttons switch assistant states, a heat alert, and desktop or phone size. HUD, PC monitor, voice assistant UI prototype.">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#041216;--deep:#071c22;--panel:#0b272e;--line:#1b454e;--ink:#e6f7f8;--soft:#9cc0c5;--ice:#62e6ee;--mid:#2a9fb0;--hot:#ff7a5c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:#020a0d;color:var(--ink);font:400 16px/1.6 Alexandria,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:none;border-radius:6px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--ice)}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
+bdi{white-space:nowrap}
+h1,h2,p,ul{margin:0;padding:0}
+h2{font-size:16px;font-weight:600}
+
+/* review bar: not part of the product */
+.review{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px 16px;background:#e6f7f8;color:#06242b}
+.review h1{font-size:17px;font-weight:600}
+.review div{display:flex;flex-wrap:wrap;gap:6px}
+.review button{border-color:#8fb4b9;font-size:14px;padding:4px 12px}
+.review button[aria-pressed=true]{background:#06242b;color:#fff;border-color:#06242b}
+.review small{font-size:14px}
+
+.stage{padding:16px;display:grid;justify-items:center}
+.frame{width:100%;max-width:1480px;container-type:inline-size;border:1px solid var(--line);border-radius:10px;overflow:clip;background:var(--bg)}
+.frame.phone{max-width:400px;border-radius:34px;border:8px solid #16363d}
+
+.top{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--deep)}
+.top b{font-weight:600}
+.link{color:var(--soft);font-size:14px}
+.link::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ice);margin-inline-end:6px}
+nav{display:flex;gap:4px;margin-inline-start:auto}
+nav button{border-color:transparent;font-size:15px}
+nav button[aria-current=page]{background:var(--panel);border-color:var(--line);color:var(--ice)}
+.onphone{display:none}
+
+.alert{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--hot);color:#2b0a02;padding:8px 18px;font-weight:500}
+.alert button{border-color:#2b0a02;margin-inline-start:auto}
+
+.home{display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr) minmax(0,360px);min-height:640px}
+.side{padding:20px;background:var(--deep);display:flex;flex-direction:column;gap:22px}
+.side ul{list-style:none}
+.facts li,.procs li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.facts span,.procs span{color:var(--soft)}
+.facts em{font-style:normal;color:var(--soft);font-size:14px;text-align:end}
+.facts li.bad bdi{color:var(--hot);font-weight:600}
+.detail b{display:block;font-size:40px;font-weight:300;line-height:1.15;color:var(--ice)}
+.detail p{color:var(--soft);font-size:15px}
+.spark{display:block;width:100%;height:54px;margin-top:8px}
+
+.core{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;background:radial-gradient(circle at 50% 44%,#0e3a44 0,#07222a 38%,var(--bg) 70%)}
+.core svg{width:min(100%,530px);height:auto;display:block}
+.core svg text{font-family:inherit;fill:var(--ink);font-size:17px}
+.core svg .v{fill:var(--ice);font-weight:600}
+.ring{cursor:pointer}
+.ring:focus-visible{outline:none}.ring:focus-visible text{text-decoration:underline}
+.ring .bar{transition:stroke-dashoffset .6s}
+.ring.on .bar{stroke:#fff}
+.say{min-height:52px;text-align:center;max-width:46ch;color:var(--soft)}
+
+.talk{padding:20px;background:var(--deep);display:flex;flex-direction:column;gap:14px}
+.log{flex:1 1 0;min-height:200px;max-height:520px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.log p{padding:9px 13px;border-radius:12px;max-width:88%;font-size:15px;overflow-wrap:anywhere}
+.log .me{background:var(--mid);color:#021014;align-self:flex-start;border-start-start-radius:3px}
+.log .it{background:var(--panel);align-self:flex-end;border-end-end-radius:3px}
+
+.ask{border:1px solid var(--ice);border-radius:10px;padding:14px;background:var(--panel);display:grid;gap:10px}
+.ask blockquote{margin:0;padding:10px 12px;background:var(--bg);border-radius:6px;font-size:15px}
+.ask p{font-size:14px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.go{background:var(--ice);color:#021014;border-color:var(--ice);font-weight:600;flex:1}
+
+form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--deep)}
+form input{flex:1;min-height:48px;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 14px;font-size:16px}
+form input::placeholder{color:var(--soft)}
+#mic{display:flex;align-items:center;gap:8px}
+#mic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
+#mic[aria-pressed=true]{background:var(--ice);color:#021014}
+
+.page{padding:28px clamp(16px,5cqw,64px);min-height:640px;display:grid;align-content:start;gap:18px}
+.page h2{font-size:26px;font-weight:500}
+.page>p{color:var(--soft);max-width:62ch}
+.set{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:14px 0;border-bottom:1px solid var(--line);max-width:760px}
+.set div{flex:1 1 190px}.set small{display:block;color:var(--soft);font-size:14px}
+.set output{color:var(--ice);min-width:56px;text-align:end}
+input[type=range]{accent-color:var(--ice);flex:1 1 150px;height:44px}
+.sw{display:grid;place-items:center;min-width:52px;height:44px}
+.sw input{appearance:none;width:50px;height:28px;margin:0;border-radius:14px;background:var(--line);position:relative;cursor:pointer}
+.sw input::after{content:"";position:absolute;inset-block-start:4px;inset-inline-start:4px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:inset-inline-start .15s}
+.sw input:checked{background:var(--mid)}.sw input:checked::after{inset-inline-start:26px}
+.no{color:var(--hot);font-size:14px}
+
+.note{position:absolute;inset:0;display:grid;place-items:center;padding:20px;background:#020a0dcc}
+.core{position:relative}
+.pad{width:min(100%,430px);background:#fbfbfb;color:#1b1b1b;border-radius:8px;overflow:hidden;box-shadow:0 18px 50px #000a}
+.pad header{background:#dfe8ea;padding:7px 14px;font-size:14px}
+.pad p{padding:16px;min-height:130px;font-size:17px}
+
+@container (max-width:1080px){
+ .home{grid-template-columns:minmax(0,1fr) minmax(0,320px)}
+ .core{grid-column:1/-1;grid-row:1}
+ .log{min-height:260px}
+}
+@container (max-width:680px){
+ .home{display:flex;flex-direction:column}
+ .core{order:0;padding:12px}.talk{order:1}.side.stats{order:2}
+ .log{flex:none;min-height:0;max-height:340px}
+ .onphone{display:inline}.onpc{display:none}
+ .top{flex-wrap:wrap}nav{margin:0;width:100%}nav button{flex:1;padding:6px 4px;font-size:14px}
+ form{position:sticky;bottom:0}#mic span{display:none}#mic{padding:6px 12px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="review" aria-label="أدوات المراجعة">
+  <h1>نموذج للمراجعة</h1>
+  <div id="size"><button data-s="pc" aria-pressed="true">كمبيوتر</button><button data-s="phone" aria-pressed="false">موبايل</button></div>
+  <div id="demo"><button data-d="idle">جاهز</button><button data-d="listen">بيسمع</button><button data-d="think">بيفكر</button><button data-d="speak">بيتكلم</button><button data-d="heat">تنبيه حرارة</button><button data-d="write">طلب كتابة</button></div>
+  <small>كل الأرقام والمحادثات تجريبية</small>
+</section>
+
+<div class="stage"><div class="frame" id="frame">
+  <header class="top">
+    <b>المساعد</b>
+    <span class="link"><span class="onpc">شغال على الجهاز</span><span class="onphone">متصل بالكمبيوتر</span></span>
+    <nav><button data-v="home" aria-current="page">الرئيسية</button><button data-v="apps">البرامج</button><button data-v="limits">التنبيهات</button></nav>
+  </header>
+  <div class="alert" id="alert" role="alert" hidden><span>حرارة كارت الشاشة <bdi id="hotv"></bdi>، أعلى من الحد اللي إنت محدده.</span><button id="calm">تمام، عرفت</button></div>
+
+  <main class="home" data-p="home">
+    <section class="side stats">
+      <div class="detail"><h2 id="dn"></h2><b><bdi id="dv"></bdi></b><p id="dt"></p><svg class="spark" id="spark" preserveAspectRatio="none" viewBox="0 0 59 100" aria-hidden="true"><path fill="none" stroke="#62e6ee" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><p>آخر دقيقة</p></div>
+      <div><h2>حالة الجهاز</h2><ul class="facts" id="facts"></ul></div>
+      <div><h2>الأكتر استهلاكًا للرامات</h2><ul class="procs" id="procs"></ul></div>
+    </section>
+    <section class="core">
+      <svg viewBox="0 0 480 480" role="group" aria-label="مؤشرات الجهاز">
+        <defs><radialGradient id="g"><stop offset="0" stop-color="#d9feff"/><stop offset=".35" stop-color="#62e6ee"/><stop offset="1" stop-color="#0d4a56"/></radialGradient>
+        <radialGradient id="h"><stop offset="0" stop-color="#ffe6de"/><stop offset=".35" stop-color="#ff7a5c"/><stop offset="1" stop-color="#5a2015"/></radialGradient></defs>
+        <g id="ticks" stroke-width="3" stroke-linecap="round"></g><g id="rings"></g>
+        <path id="wave" fill="url(#g)" opacity=".5"/><circle id="ball" cx="240" cy="240" r="56" fill="url(#g)"/>
+        <text id="st" x="240" y="247" text-anchor="middle" style="fill:#021014;font-weight:600;font-size:20px"></text>
+      </svg>
+      <p class="say" id="say" aria-live="polite"></p>
+      <div class="note" id="note" hidden><div class="pad"><header>المفكرة (Notepad)</header><p id="typed"></p></div></div>
+    </section>
+    <section class="side talk">
+      <h2>المحادثة</h2>
+      <div class="log" id="log" tabindex="0" aria-label="المحادثة"></div>
+      <div class="ask" id="ask" hidden><h2>أكتب ده في المفكرة؟</h2><blockquote id="txt">اجتماع الفريق يوم الأحد الساعة 11. جهّز العرض وراجع الميزانية.</blockquote><p>مش هدوس حفظ ولا إرسال. الموافقة بالزرار بس، مش بالصوت.</p><div class="row"><button class="go" id="yes">اكتب</button><button id="nope">إلغاء</button></div></div>
+    </section>
+  </main>
+
+  <main class="page" data-p="apps" hidden>
+    <h2>البرامج المسموح بها</h2><p>المساعد يفتح البرامج المفعّلة هنا بس، ومايقدرش يضيف برنامج بنفسه. قبل أي كتابة هيوريك النص ويستنى موافقتك.</p>
+    <div id="apps"></div>
+  </main>
+  <main class="page" data-p="limits" hidden>
+    <h2>حدود التنبيه</h2><p>هينبهك مرة واحدة لما المؤشر يعدّي الحد.</p>
+    <div id="lims"></div>
+  </main>
+  <form id="f"><button type="button" id="mic" aria-pressed="false" aria-label="اتكلم"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>اتكلم</span></button><input id="q" autocomplete="off" aria-label="اكتب للمساعد" placeholder="اسأل عن الجهاز أو اطلب حاجة"><button class="go" style="flex:none">إرسال</button></form>
+</div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)];
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const M=[
+ {id:'cpu',n:'المعالج',v:23,sw:9,t:()=>'سرعة 3.4 جيجاهرتز على 8 أنوية'},
+ {id:'ram',n:'الرامات',v:59,sw:1.5,t:m=>`${(m.v*.16).toFixed(1)} من 16 جيجا مستخدمة`},
+ {id:'disk',n:'التخزين',v:80,sw:0,t:()=>'410 من 512 جيجا على C، فاضل 102'},
+ {id:'gpu',n:'كارت الشاشة',v:14,sw:5,t:()=>'1.8 من 8 جيجا ذاكرة مستخدمة'}];
+M.forEach(m=>{m.b=m.v;m.h=Array.from({length:60},(_,i)=>m.b+m.sw*(Math.sin(i/4)+Math.sin(i*1.7))*.6)});
+let sel='ram',state='idle',hot=false,limit=85,temp=52,tm=[];
+const S={idle:['جاهز','اسألني عن الجهاز، أو قولي أفتح برنامج.'],listen:['بيسمع','سامعك، اتكلم.'],think:['بيفكر','ثانية واحدة، براجع قراءات الجهاز.'],speak:['بيتكلم','الجهاز شغال كويس. التخزين وصل 80%، فاضل 102 جيجا.']};
+
+// rings: 270 degree arcs, labels sit in the open quarter
+const R=[196,170,144,118],arc=r=>`M240 ${240-r}A${r} ${r} 0 1 1 ${240-r} 240`,len=r=>r*Math.PI*1.5;
+$('rings').innerHTML=M.map((m,i)=>`<g class="ring" data-m="${m.id}" tabindex="0" role="button" aria-label="${m.n}"><path d="${arc(R[i])}" fill="none" stroke="#123b44" stroke-width="15"/><path class="bar" d="${arc(R[i])}" fill="none" stroke="${['#62e6ee','#46c8d6','#2fa9ba','#2590a2'][i]}" stroke-width="15" stroke-dasharray="${len(R[i])}"/><rect x="70" y="${227-R[i]}" width="168" height="25" fill="transparent"/><text x="230" y="${246-R[i]}" direction="ltr" text-anchor="end"><tspan class="v"></tspan></text><text x="184" y="${246-R[i]}" direction="rtl" text-anchor="start">${m.n}</text></g>`).join('');
+$('ticks').innerHTML=Array.from({length:60},(_,i)=>`<line transform="rotate(${i*4.55} 240 240)" x1="240" x2="240" y1="26"/>`).join('');
+const ticks=all('#ticks line');
+
+function draw(){
+ M.forEach((m,i)=>{const g=document.querySelector(`[data-m=${m.id}]`);g.querySelector('.bar').style.strokeDashoffset=len(R[i])*(1-m.v/100);g.querySelector('.v').textContent=Math.round(m.v)+'%';g.classList.toggle('on',m.id===sel);g.setAttribute('aria-label',`${m.n} ${Math.round(m.v)}%`)});
+ const c=M[0].h;ticks.forEach((l,i)=>{l.setAttribute('y2',24-Math.max(1,c[i]/100*22));l.setAttribute('stroke',hot?'#ff7a5c':'#2a9fb0')});
+ const m=M.find(x=>x.id===sel);$('dn').textContent=m.n;$('dv').textContent=Math.round(m.v)+'%';$('dt').textContent=m.t(m);
+ $('spark').firstElementChild.setAttribute('d','M'+m.h.map((v,i)=>`${i} ${98-v*.96}`).join('L'));
+ $('facts').innerHTML=[['حرارة كارت الشاشة',`<bdi dir="ltr">${temp}°C</bdi>`,hot],['حرارة المعالج','<em>غير متاحة، محتاجة برنامج مساعد</em>'],['الشبكة','<bdi>12.4 ميجابت/ث</bdi>'],['البطارية','<bdi>87%، على الشاحن</bdi>'],['شغال من','<bdi>3 ساعات و12 دقيقة</bdi>']].map(([a,b,x])=>`<li class="${x?'bad':''}"><span>${a}</span>${b}</li>`).join('');
+}
+$('procs').innerHTML=[['Chrome','2.1'],['VS Code','1.3'],['Discord','0.6']].map(p=>`<li><bdi>${p[0]}</bdi><span><bdi>${p[1]} جيجا</bdi></span></li>`).join('');
+
+function set(s,msg){state=s;$('st').textContent=S[s][0];$('say').textContent=msg||S[s][1];$('mic').setAttribute('aria-pressed',s==='listen');all('#demo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===s));if(still.matches)wave(0)}
+function add(who,t){const p=document.createElement('p');p.className=who;p.textContent=t;$('log').append(p);$('log').scrollTop=1e6}
+function clear(){tm.forEach(clearTimeout);tm=[];$('note').hidden=true}
+const later=(f,ms)=>tm.push(setTimeout(f,ms));
+function answer(t){set('think');later(()=>{add('it',t);set('speak',t);later(()=>set('idle'),3600)},1100)}
+function heat(on){hot=on;temp=on?Math.max(88,limit+3):52;$('hotv').textContent=temp+' درجة';$('alert').hidden=!on;$('ball').setAttribute('fill',on?'url(#h)':'url(#g)');$('wave').setAttribute('fill',on?'url(#h)':'url(#g)');draw()}
+function view(v){all('[data-p]').forEach(p=>p.hidden=p.dataset.p!==v);all('nav button').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))}
+function request(){$('ask').hidden=false;set('idle','مستني موافقتك على النص.')}
+
+function reply(q){
+ const m=k=>M.find(x=>x.id===k),pct=k=>Math.round(m(k).v);
+ if(/اكتب|افتح|notepad|مفكر/i.test(q)){if(!apps[0][1])return answer('المفكرة مقفولة في قايمة البرامج. فعّلها من صفحة البرامج الأول.');set('think');later(()=>{add('it','جهزت النص. راجعه ووافق عليه.');request()},900);return}
+ if(/حرار|سخن/.test(q))return answer(`حرارة كارت الشاشة ${temp} درجة. حرارة المعالج مش متاحة لأن البرنامج المساعد مش متسطب.`);
+ if(/رام|ذاكر/.test(q)){sel='ram';draw();return answer(`الرامات ${pct('ram')}%. أكتر برنامج مستهلك هو Chrome بـ 2.1 جيجا.`)}
+ if(/تخزين|مساح|هارد/.test(q)){sel='disk';draw();return answer('فاضل 102 جيجا من 512 على C.')}
+ if(/جهاز|حال|معالج/.test(q))return answer(`المعالج ${pct('cpu')}% والرامات ${pct('ram')}%. التخزين 80%، يستحسن تفضّي شوية مساحة.`);
+ answer('ده نموذج شكلي. جرّب تسأل عن الجهاز أو الحرارة أو الرامات، أو تقول: اكتب في المفكرة.');
+}
+
+const apps=[['المفكرة (Notepad)',true],['Word',true],['VS Code',true],['Chrome',false]];
+$('apps').innerHTML=apps.map((a,i)=>`<div class="set"><div><bdi>${a[0]}</bdi></div><label class="sw"><input type="checkbox" id="app${i}" data-i="${i}" aria-label="${a[0]}" ${a[1]?'checked':''}></label></div>`).join('')+'<div class="set"><div>Terminal وPowerShell<small>بيشغّلوا أوامر على الجهاز</small></div><span class="no">ممنوع دايمًا</span></div>';
+$('apps').onchange=e=>apps[e.target.dataset.i][1]=e.target.checked;
+$('lims').innerHTML=[['حرارة كارت الشاشة',60,95,85,'°C'],['الرامات',50,100,90,'%'],['التخزين',50,100,90,'%'],['المعالج',50,100,95,'%']].map((l,i)=>`<div class="set"><div><label for="lim${i}">${l[0]}</label></div><input type="range" id="lim${i}" min="${l[1]}" max="${l[2]}" value="${l[3]}" data-u="${l[4]}"><output dir="ltr">${l[3]}${l[4]}</output></div>`).join('');
+$('lims').oninput=e=>{e.target.nextElementSibling.textContent=e.target.value+e.target.dataset.u;if(e.target.id==='lim0')limit=+e.target.value};
+
+function wave(t){const a={idle:4,listen:20,think:9,speak:26}[state],n=72,p=[];for(let i=0;i<n;i++){const th=i/n*6.2832,k=state==='think'?Math.max(0,Math.sin(th-t*4))*2:Math.abs(Math.sin(i*1.3+t*5)*Math.sin(i*.55-t*3)),r=66+a*k;p.push((240+r*Math.sin(th)).toFixed(1)+' '+(240-r*Math.cos(th)).toFixed(1))}$('wave').setAttribute('d','M'+p.join('L')+'Z')}
+function loop(ms){if(!still.matches&&!document.hidden)wave(ms/1000);requestAnimationFrame(loop)}
+
+$('size').onclick=e=>{const s=e.target.dataset.s;if(!s)return;$('frame').classList.toggle('phone',s==='phone');all('#size button').forEach(b=>b.setAttribute('aria-pressed',b===e.target))};
+$('demo').onclick=e=>{const d=e.target.dataset.d;if(!d)return;view('home');clear();if(d==='heat'){heat(true);set('speak',`خلي بالك، كارت الشاشة وصل ${temp} درجة.`)}else if(d==='write')request();else set(d)};
+all('nav button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+all('.ring').forEach(g=>{g.onclick=()=>{sel=g.dataset.m;draw()};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick()}}});
+$('calm').onclick=()=>{heat(false);set('idle')};
+$('mic').onclick=()=>{view('home');clear();if(state==='listen')return set('idle');set('listen');later(()=>{const q='الجهاز عامل إيه؟';add('me',q);reply(q)},2200)};
+$('f').onsubmit=e=>{e.preventDefault();const q=$('q').value.trim();if(!q)return;view('home');clear();$('q').value='';add('me',q);reply(q)};
+$('nope').onclick=()=>{$('ask').hidden=true;add('it','تمام، لغيت الكتابة. مفيش حاجة اتكتبت.');set('idle')};
+$('yes').onclick=()=>{$('ask').hidden=true;clear();const t=$('txt').textContent;$('note').hidden=false;$('typed').textContent='';set('think','بكتب في المفكرة.');let i=0;const go=()=>{$('typed').textContent=t.slice(0,++i);if(i<t.length)return later(go,28);later(()=>{$('note').hidden=true;add('it','النص اتكتب في المفكرة، ولسه مش محفوظ.');set('idle')},1500)};go()};
+
+add('me','الجهاز عامل إيه؟');add('it','شغال كويس. الرامات 59%، والتخزين 80% وفاضل 102 جيجا.');add('me','اكتب في المفكرة ملاحظة عن اجتماع الأحد');add('it','جهزت النص. راجعه ووافق عليه.');
+draw();set('idle');request();wave(0);requestAnimationFrame(loop);
+setInterval(()=>{if(document.hidden)return;M.forEach(m=>{m.v=Math.min(99,Math.max(2,m.b+(Math.random()-.5)*2*m.sw));m.h.push(m.v);m.h.shift()});draw()},1500);
+}
+</script>
+</body>
+</html>

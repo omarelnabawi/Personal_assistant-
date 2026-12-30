@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
+from file_ops import fs  # noqa: E402
 from file_ops.confirmations import ConfirmationStore  # noqa: E402
 from file_ops.errors import ErrorCode, ToolError  # noqa: E402
 from file_ops.service import FileOperationsService  # noqa: E402
@@ -20,7 +21,7 @@ from file_ops.workspace import ManagedWorkspace, WrittenState  # noqa: E402
 
 
 def _external_write(fd: int, name: str, content: bytes) -> None:
-    entry = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600, dir_fd=fd)
+    entry = fs.open_file(name, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600, dir_fd=fd)
     try:
         os.write(entry, content)
         os.fsync(entry)
@@ -32,7 +33,7 @@ def _external_replace(fd: int, name: str, content: bytes) -> None:
     """Atomically replace *name* with a new inode in the same directory."""
 
     temp_name = f".external-{os.getpid()}-{os.urandom(8).hex()}"
-    entry = os.open(
+    entry = fs.open_file(
         temp_name,
         os.O_WRONLY | os.O_CREAT | os.O_EXCL,
         0o600,
@@ -48,7 +49,7 @@ def _external_replace(fd: int, name: str, content: bytes) -> None:
         os.fsync(entry)
     finally:
         os.close(entry)
-    os.replace(temp_name, name, src_dir_fd=fd, dst_dir_fd=fd)
+    fs.rename(temp_name, name, dir_fd=fd)
 
 
 class CreateVerificationFailure(ManagedWorkspace):

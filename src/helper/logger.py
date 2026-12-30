@@ -30,6 +30,11 @@ def setup_logger(name: str = "ai_agent", level: int = logging.INFO) -> logging.L
         datefmt="%H:%M:%S",
     )
 
+    # A redirected Windows stream uses a legacy code page that cannot hold
+    # Arabic or emoji, so printing them would raise an error.
+    if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)

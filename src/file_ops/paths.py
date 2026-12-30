@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import sys
 import unicodedata
 from pathlib import PurePosixPath
 
@@ -21,6 +22,10 @@ _RESERVED_NAMES = {
     *(f"COM{i}" for i in range(1, 10)),
     *(f"LPT{i}" for i in range(1, 10)),
 }
+
+# Windows cannot store these in a name, and "a.txt:b.txt" would silently
+# address a hidden alternate data stream of "a.txt".
+_WINDOWS_FORBIDDEN_CHARS = frozenset('<>:"|?*')
 
 
 def _invalid(path: str | None, message: str | None = None) -> ToolError:
@@ -59,6 +64,9 @@ def normalize_relative_path(raw: object) -> str:
         raise _invalid(raw, "Drive-letter paths are not allowed.")
     if path.startswith("\\\\") or path.startswith("//"):
         raise _invalid(raw, "UNC paths are not allowed.")
+
+    if sys.platform == "win32" and not _WINDOWS_FORBIDDEN_CHARS.isdisjoint(path):
+        raise _invalid(raw, "The path contains a character Windows does not allow.")
 
     try:
         encoded = path.encode("utf-8")

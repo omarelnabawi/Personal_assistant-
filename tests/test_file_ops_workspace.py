@@ -9,7 +9,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from tests.test_file_ops_support import temporary_workspace, temporary_service  # noqa: E402
+from tests.test_file_ops_support import (  # noqa: E402
+    make_dir_link,
+    make_symlink,
+    temporary_service,
+    temporary_workspace,
+)
 from file_ops.errors import ErrorCode, ToolError  # noqa: E402
 from file_ops.workspace import ManagedWorkspace  # noqa: E402
 
@@ -25,19 +30,61 @@ class WorkspaceReadTests(unittest.TestCase):
             target = root / "real"
             target.mkdir()
             link = root.parent / "workspace-link"
-            link.symlink_to(target)
+            make_dir_link(link, target)
             workspace = ManagedWorkspace(link)
             with self.assertRaises(ToolError) as caught:
                 workspace.ensure()
             self.assertEqual(caught.exception.code, ErrorCode.WORKSPACE_UNAVAILABLE)
 
+    def test_workspace_below_a_linked_folder_is_unavailable(self):
+        with temporary_workspace() as root:
+            link = root.parent / "linked-parent"
+            make_dir_link(link, root)
+            with self.assertRaises(ToolError) as caught:
+                ManagedWorkspace(link / "assistant_files").ensure()
+            self.assertEqual(caught.exception.code, ErrorCode.WORKSPACE_UNAVAILABLE)
+            self.assertFalse((root / "assistant_files").exists())
+
+    def test_linked_folder_is_never_entered(self):
+        with temporary_service() as (service, root, _store, _sessions):
+            outside = root.parent / "outside"
+            outside.mkdir()
+            (outside / "inside.txt").write_text("secret", encoding="utf-8")
+            make_dir_link(root / "linked-dir", outside)
+
+            results = [
+                service.read("linked-dir/inside.txt"),
+                service.create("linked-dir/new.txt", "x"),
+                service.create("linked-dir/deep/new.txt", "x"),
+                service.update_request("linked-dir/inside.txt", "x"),
+                service.delete_request("linked-dir/inside.txt"),
+            ]
+            for result in results:
+                self.assertEqual(result["error"]["code"], "symlink_violation")
+            self.assertEqual([p.name for p in outside.iterdir()], ["inside.txt"])
+            self.assertEqual((outside / "inside.txt").read_text(encoding="utf-8"), "secret")
+
+    def test_folder_swapped_for_a_link_after_the_preview_is_rejected(self):
+        with temporary_service() as (service, root, _store, _sessions):
+            service.create("notes/a.txt", "old")
+            service.update_request("notes/a.txt", "new")
+            view = service.take_pending_views()[0]
+            outside = root.parent / "outside"
+            (root / "notes").rename(outside)
+            make_dir_link(root / "notes", outside)
+
+            result = service.confirm(view.confirmation_id)
+
+            self.assertEqual(result["error"]["code"], "symlink_violation")
+            self.assertEqual((outside / "a.txt").read_text(encoding="utf-8"), "old")
+
     def test_final_and_parent_symlinks_are_rejected(self):
         with temporary_service() as (service, root, _store, _sessions):
             outside = root.parent / "outside.txt"
             outside.write_text("secret", encoding="utf-8")
-            (root / "final.txt").symlink_to(outside)
-            (root / "dangling.txt").symlink_to(root / "missing.txt")
-            (root / "linked-dir").symlink_to(root.parent)
+            make_symlink(root / "final.txt", outside)
+            make_symlink(root / "dangling.txt", root / "missing.txt")
+            make_symlink(root / "linked-dir", root.parent, directory=True)
             (root.parent / "inside.txt").write_text("inside", encoding="utf-8")
 
             for path in ["final.txt", "dangling.txt", "linked-dir/inside.txt"]:
@@ -88,7 +135,7 @@ class WorkspaceWriteTests(unittest.TestCase):
 
     def test_create_rejects_symlink_even_if_dangling(self):
         with temporary_service() as (service, root, _store, _sessions):
-            (root / "target.txt").symlink_to(root / "nothing.txt")
+            make_symlink(root / "target.txt", root / "nothing.txt")
             result = service.create("target.txt", "x")
             self.assertEqual(result["error"]["code"], "symlink_violation")
 

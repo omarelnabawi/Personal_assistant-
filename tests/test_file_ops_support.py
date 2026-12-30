@@ -12,6 +12,7 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from file_ops import fs  # noqa: E402
 from file_ops.confirmations import ConfirmationStore  # noqa: E402
 from file_ops.service import FileOperationsService  # noqa: E402
 from file_ops.session import ConversationSessions  # noqa: E402
@@ -49,8 +50,30 @@ def temporary_service(clock=None):
         yield service, root, store, sessions
 
 
-def make_symlink(path: Path, target: Path) -> None:
-    path.symlink_to(target)
+def make_symlink(path: Path, target: Path, *, directory: bool = False) -> None:
+    """Create a symlink, or skip where Windows does not permit it.
+
+    Windows needs Developer Mode or administrator rights.  CI has them, so
+    there a refusal is a failure rather than a skip.
+    """
+
+    try:
+        path.symlink_to(target, target_is_directory=directory)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314 or os.environ.get("CI"):
+            raise
+        raise unittest_skip("Windows does not allow this user to create symlinks") from exc
+
+
+def make_dir_link(path: Path, target: Path) -> None:
+    """Link to a directory: a junction on Windows (no rights needed)."""
+
+    if fs.IS_WINDOWS:
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(path))
+    else:
+        path.symlink_to(target)
 
 
 def make_fifo(path: Path) -> None:

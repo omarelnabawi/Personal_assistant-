@@ -1,0 +1,22 @@
+target-version = "py313"
+
+[lint]
+select = ["B", "BLE", "E4", "E7", "E9", "F", "PLE"]
+
+[lint.per-file-ignores]
+# Package files re-export names on purpose.
+"src/**/__init__.py" = ["F401"]
+
+# Baseline: violations that existed when the lint gate was added (2026-12-26).
+# Remove an entry once its file is clean.  Never add one for new code.
+"src/app.py" = ["BLE001"]
+"src/core.py" = ["BLE001"]
+"src/file_ops/confirmations.py" = ["F401"]
+"src/file_ops/errors.py" = ["F401"]
+"src/file_ops/service.py" = ["F401"]
+"src/models/schema/personal_info_sehema.py" = ["PLE2515"]
+"src/server.py" = ["B904", "BLE001"]
+"src/voice/VAD.py" = ["F401"]
+"tests/test_file_ops_agent.py" = ["B017"]
+"tests/test_file_ops_settings.py" = ["BLE001", "F401"]
+"tests/test_file_ops_turn_projection.py" = ["BLE001"]

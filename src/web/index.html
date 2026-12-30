@@ -1,198 +1,110 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ChatGPT Style — Personal Voice Assistant</title>
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جارفيس</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="jarvis.css">
 </head>
-<body class="dark-theme">
-    <div class="chatgpt-layout">
-        <!-- Sidebar -->
-        <aside class="chatgpt-sidebar" id="sidebar">
-            <div class="sidebar-top">
-                <button class="new-chat-btn" id="newChatBtn">
-                    <i class="fa-solid fa-plus"></i>
-                    <span>محادثة جديدة</span>
-                </button>
-            </div>
+<body>
+<video id="cam" autoplay playsinline muted aria-label="صورتك من الكاميرا"></video>
+<div class="shade"></div>
+<div id="pad" tabindex="0" role="application" aria-label="المجسم. الأسهم بتحركه، وShift مع الأسهم بتلفه، وزائد وناقص للحجم، والأقواس المربعة لتدوير الحواف."></div>
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
 
-            <!-- Recent Chats -->
-            <div class="sidebar-history">
-                <div class="history-label">سجل المحادثات</div>
-                <div class="history-item active">
-                    <i class="fa-regular fa-message"></i>
-                    <span>محادثة المساعد الشخصي</span>
-                </div>
-                <div class="history-item">
-                    <i class="fa-regular fa-message"></i>
-                    <span>البحث عن الملفات والأدوات</span>
-                </div>
-            </div>
-
-            <!-- Guardrails & HITL Bar in Sidebar -->
-            <div class="sidebar-guardrails">
-                <div class="guardrails-header">
-                    <i class="fa-solid fa-shield-halved"></i>
-                    <span>إعدادات الأمان (HITL)</span>
-                </div>
-                <div class="guardrail-toggle-row">
-                    <span>السماح بإنشاء ملفات جديدة</span>
-                    <label class="switch" title="إذن إنشاء الملفات في المحادثة الحالية">
-                        <input type="checkbox" id="toggleAutoWrite" checked>
-                        <span class="slider"></span>
-                    </label>
-                </div>
-                <div class="guardrail-toggle-row">
-                    <span>السماح بحذف الملفات</span>
-                    <label class="switch" title="إذن حذف الملفات في المحادثة الحالية">
-                        <input type="checkbox" id="toggleAutoDelete" checked>
-                        <span class="slider"></span>
-                    </label>
-                </div>
-            </div>
-
-            <!-- User / Google Auth Profile -->
-            <div class="sidebar-footer">
-                <div class="google-auth-box" id="googleAuthBox">
-                    <button class="google-btn" id="googleSignInBtn">
-                        <svg class="google-icon" viewBox="0 0 24 24">
-                            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24z"/>
-                            <path fill="#FBBC05" d="M5.28 14.27A7.13 7.13 0 0 1 4.9 12c0-.79.14-1.57.38-2.27V6.58H1.25A11.96 11.96 0 0 0 0 12c0 1.92.45 3.74 1.25 5.42l4.03-3.15z"/>
-                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                        </svg>
-                        <span>تسجيل الدخول بـ Google</span>
-                    </button>
-                    <div class="user-pill hidden" id="userPill">
-                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80" alt="Avatar" class="user-avatar" id="userAvatar">
-                        <div class="user-info">
-                            <span class="user-name" id="userName">Omar Elnabawi</span>
-                            <span class="user-email">omar@gmail.com</span>
-                        </div>
-                        <button class="logout-icon-btn" id="logoutBtn" title="تسجيل الخروج">
-                            <i class="fa-solid fa-arrow-right-from-bracket"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Main Chat Area -->
-        <main class="chatgpt-main">
-            <!-- Top Bar -->
-            <header class="main-header">
-                <button class="menu-btn" id="sidebarToggleBtn" title="تبديل القائمة">
-                    <i class="fa-solid fa-bars"></i>
-                </button>
-                <div class="model-selector">
-                    <span class="model-name">Personal Assistant 2.0</span>
-                    <i class="fa-solid fa-chevron-down"></i>
-                </div>
-                <div class="header-right">
-                    <div class="sound-status-badge" id="soundStatusBadge">
-                        <i class="fa-solid fa-volume-high"></i>
-                        <span>الصوت مفعّل</span>
-                    </div>
-                </div>
-            </header>
-
-            <!-- Backend-driven confirmation card. The token and preview come only from /chat. -->
-            <div class="hitl-banner hidden" id="hitlBanner" role="alertdialog" aria-live="assertive">
-                <div class="hitl-content">
-                    <div class="hitl-alert-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                    <div class="hitl-text">
-                        <div class="hitl-title" id="hitlTitle">تأكيد مطلوب لعملية على ملف</div>
-                        <div class="hitl-desc" id="hitlDescription"></div>
-                        <div class="hitl-meta" id="hitlMeta"></div>
-                        <div class="hitl-warning" id="hitlWarning"></div>
-                        <pre class="hitl-preview" id="hitlPreview" dir="ltr"></pre>
-                        <div class="hitl-preview-notice" id="hitlPreviewNotice"></div>
-                        <div class="hitl-expiry" id="hitlExpiry"></div>
-                        <div class="hitl-refresh-note" id="hitlRefreshNote">لن يبقى هذا التأكيد بعد تحديث الصفحة؛ أعد طلب العملية.</div>
-                    </div>
-                </div>
-                <div class="hitl-buttons">
-                    <button class="btn-hitl-deny" id="btnHitlDeny">إلغاء</button>
-                    <button class="btn-hitl-approve" id="btnHitlApprove">تأكيد التنفيذ</button>
-                </div>
-            </div>
-
-            <!-- Messages Stream -->
-            <div class="messages-container" id="messagesContainer">
-                <div class="empty-state" id="emptyState">
-                    <div class="empty-icon"><i class="fa-solid fa-brain"></i></div>
-                    <h2>كيف يمكنني مساعدتك اليوم؟</h2>
-                    <p>أنا مساعدك الشخصي الصوتي، جاهز للتحدث معك وتنفيذ مهامك بأمان تام.</p>
-                </div>
-            </div>
-
-            <!-- Bottom Floating Input Area (ChatGPT Style) -->
-            <div class="input-area-wrapper">
-                <div class="input-box">
-                    <textarea id="chatInput" placeholder="اكتب رسالتك هنا..." rows="1"></textarea>
-
-                    <div class="input-actions">
-                        <!-- Button 1: Audio Recording (زر لتسجيل الصوت) -->
-                        <button class="action-btn record-audio-btn" id="recordAudioBtn" title="تسجيل صوتي">
-                            <i class="fa-solid fa-microphone"></i>
-                            <span class="record-pulse-dot hidden" id="recordPulseDot"></span>
-                        </button>
-
-                        <!-- Button 2: Voice Call (زر للمكالمة) -->
-                        <button class="action-btn voice-call-btn" id="voiceCallBtn" title="بدء مكالمة صوتية">
-                            <i class="fa-solid fa-headphones"></i>
-                        </button>
-
-                        <!-- Send Button -->
-                        <button class="action-btn send-btn" id="sendBtn" title="إرسال">
-                            <i class="fa-solid fa-arrow-up"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="footer-caption">
-                    نظام المساعد الشخصي محمي بالكامل — لا يتم تنفيذ أي أوامر طرفية (PowerShell/CMD).
-                </div>
-            </div>
-        </main>
+<div class="hud" id="hud">
+  <header class="top">
+    <div class="clock"><b><bdi id="time"></bdi></b><span id="date"></span></div>
+    <div class="live off" id="live">
+      <span><i></i><span id="camState">الكاميرا مقفولة</span></span>
+      <bdi id="fps"></bdi>
+      <button type="button" id="camToggle">شغّل الكاميرا</button>
+      <button type="button" id="settingsBtn">الإعدادات</button>
     </div>
+  </header>
 
-    <!-- ChatGPT Voice Call Fullscreen Overlay (Like ChatGPT App Voice Mode) -->
-    <div class="voice-call-overlay hidden" id="voiceCallOverlay">
-        <div class="voice-call-header">
-            <span class="call-badge"><i class="fa-solid fa-circle"></i> مكالمة صوتية مباشرة</span>
-            <button class="close-call-btn" id="closeCallBtn" title="إنهاء المكالمة">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
+  <p id="flash" role="status"></p>
 
-        <div class="voice-call-body">
-            <!-- ChatGPT Voice Morphing Orb -->
-            <div class="voice-orb-wrapper">
-                <div class="voice-orb" id="voiceOrb">
-                    <div class="orb-inner"></div>
-                </div>
-            </div>
+  <section class="wing r" aria-label="حالة الجهاز">
+    <h2>حالة الجهاز</h2>
+    <div class="dials" id="dials"></div>
+    <ul class="facts" id="facts"></ul>
+    <p class="note" id="metricsNote" role="status">بقرا جهازك</p>
+  </section>
 
-            <div class="voice-status" id="voiceCallStatus">أنا أسمعك، تفضل بالتحدث...</div>
-            <div class="voice-subtitle" id="voiceCallSubtitle">"مرحباً يا عمر، كيف أساعدك اليوم؟"</div>
-        </div>
+  <section class="wing l" aria-label="المساعد">
+    <div class="obj"><h2>المجسم</h2><b id="objSize"></b><p id="objHint"></p></div>
+    <div class="log" id="messagesContainer" role="log" aria-live="polite" tabindex="0" aria-label="المحادثة"></div>
+  </section>
 
-        <div class="voice-call-footer">
-            <button class="call-control-btn mute-btn" id="muteMicBtn" title="كتم الصوت">
-                <i class="fa-solid fa-microphone"></i>
-            </button>
-            <button class="call-control-btn end-call-btn" id="endCallBtn" title="إنهاء المكالمة">
-                <i class="fa-solid fa-phone-slash"></i>
-            </button>
-        </div>
+  <p class="state" id="assistantState" data-state="ready">جاهز</p>
+
+  <!-- The token and preview come only from /chat. Hands and voice cannot approve. -->
+  <section class="card hidden" id="hitlBanner" role="alertdialog" aria-labelledby="hitlTitle" aria-describedby="hitlDescription" tabindex="-1">
+    <h2 id="hitlTitle"></h2>
+    <p id="hitlDescription"></p>
+    <p class="dim" id="hitlMeta"></p>
+    <p class="warn" id="hitlWarning" dir="auto"></p>
+    <pre class="hitl-preview" id="hitlPreview" dir="ltr" tabindex="0"></pre>
+    <p id="hitlPreviewNotice"></p>
+    <p class="dim" id="hitlExpiry"></p>
+    <p class="dim hitl-refresh-note">لن يبقى هذا التأكيد بعد تحديث الصفحة؛ أعد طلب العملية.</p>
+    <div class="row">
+      <button type="button" class="go" id="btnHitlApprove">تأكيد التنفيذ</button>
+      <button type="button" id="btnHitlDeny">إلغاء</button>
     </div>
+  </section>
 
-    <script src="app.js"></script>
+  <footer class="dock">
+    <!-- data-hand: a pinch may press this button. Everything else needs a real click or key. -->
+    <div class="tools" id="tools" role="group" aria-label="أوامر المجسم">
+      <button type="button" data-hand data-cmd="move">تحريك</button>
+      <button type="button" data-hand data-cmd="size">الحجم</button>
+      <button type="button" data-hand data-cmd="edge">الحواف</button>
+      <button type="button" data-hand data-cmd="freeze">تثبيت</button>
+      <button type="button" data-hand data-cmd="spin">لف</button>
+      <button type="button" data-hand data-cmd="cube">مكعب</button>
+      <button type="button" data-hand data-cmd="sphere">كرة</button>
+      <button type="button" data-hand data-cmd="bare">إخفاء البيانات</button>
+    </div>
+    <form id="chatForm">
+      <button type="button" id="newChatBtn">محادثة جديدة</button>
+      <button type="button" id="micBtn" aria-pressed="false">صوت</button>
+      <input id="chatInput" autocomplete="off" aria-label="رسالتك" placeholder="اسأل، أو قول: كبّر المكعب">
+      <button id="sendBtn">إرسال</button>
+    </form>
+  </footer>
+
+  <section id="gate" hidden aria-labelledby="gateTitle">
+    <h2 id="gateTitle"></h2>
+    <p id="gateText"></p>
+    <div class="row"><button type="button" id="gateRetry">جرّب تاني</button><button type="button" id="gateSkip">كمّل من غيرها</button></div>
+  </section>
+</div>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <form method="dialog">
+    <h2 id="settingsTitle">الإعدادات</h2>
+    <fieldset>
+      <legend>أذونات المحادثة الحالية</legend>
+      <label><input type="checkbox" id="toggleAutoWrite" checked> السماح بإنشاء ملفات جديدة</label>
+      <label><input type="checkbox" id="toggleAutoDelete" checked> السماح بحذف الملفات</label>
+      <p class="dim">كل عملية بتحتاج تأكيدك حتى لو الإذن مفتوح. محادثة جديدة بترجّع الاتنين مفتوحين.</p>
+    </fieldset>
+    <fieldset>
+      <legend>نبّهني لما</legend>
+      <label>أي هارد يوصل <span><input type="number" id="limitDisk" min="50" max="99" required> %</span></label>
+      <label>الرامات تفضل دقيقة عند <span><input type="number" id="limitRam" min="50" max="99" required> %</span></label>
+      <p class="dim">الحدود محفوظة في المتصفح على جهازك بس.</p>
+    </fieldset>
+    <label><input type="checkbox" id="toggleSpeech" checked> انطق الردود</label>
+    <div class="row"><button class="go" value="save">حفظ</button><button type="button" id="settingsReset">رجّع الحدود الأصلية</button><button type="button" id="settingsClose">إلغاء</button></div>
+  </form>
+</dialog>
+
+<script src="vendor/three/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

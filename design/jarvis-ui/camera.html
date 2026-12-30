@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>واجهة الكاميرا</title>
+<!-- Prototype. Camera frames are processed in this page only and are never uploaded or stored.
+     Libraries and models come from public CDNs here; the product must ship them locally. -->
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ice:#7df3ff;--ink:#eafcff;--soft:#a9d5dc;--gold:#ffc46b;--hot:#ff6b4f;--px:0px;--py:0px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#02090c}
+body{color:var(--ink);font:400 16px/1.5 Alexandria,"Segoe UI",Tahoma,sans-serif}
+h2,p,ul{margin:0;padding:0}h2{font-size:15px;font-weight:500;color:var(--soft)}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:6px 14px;background:#06222abf;border:1px solid #7df3ff66;border-radius:4px;cursor:pointer}
+button:hover,button.near{border-color:var(--ice);background:#0d4350d9}
+button[aria-pressed=true]{background:var(--ice);color:#02161b;border-color:var(--ice)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+bdi{white-space:nowrap}
+#cam,#gl,#fx,.shade{position:fixed;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;transform:scaleX(-1)}
+.shade{background:radial-gradient(ellipse at 50% 45%,#02161b4d 30%,#02161bb8 78%,#02090ce6);pointer-events:none}
+#gl,#fx{pointer-events:none}
+#pad{position:fixed;inset:0;touch-action:none}
+
+.hud{position:fixed;inset:0;pointer-events:none;perspective:1000px;text-shadow:0 0 10px #000,0 1px 3px #000}
+.hud button,.hud input{pointer-events:auto;text-shadow:none}
+.top{position:absolute;top:14px;inset-inline:24px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.clock b{font-size:34px;font-weight:300;line-height:1.1;display:block}
+.clock span,.live{font-size:14px;color:var(--soft)}
+.live{display:flex;gap:14px;align-items:center}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--hot);display:inline-block;margin-inline-end:6px}
+.live.off i{background:#6b8a90}
+.wing{position:absolute;top:104px;bottom:120px;width:min(25vw,330px);display:flex;flex-direction:column;justify-content:center;gap:12px}
+.r{right:28px;transform:translate(var(--px),var(--py)) rotateY(-20deg);transform-origin:right}
+.l{left:28px;transform:translate(var(--px),var(--py)) rotateY(20deg);transform-origin:left}
+.bare .wing{opacity:0;visibility:hidden}
+.wing{transition:opacity .4s}
+
+.dials{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dial{text-align:center}
+.dial svg{width:100%;max-width:min(118px,13vh);height:auto;display:block;margin:auto;overflow:visible}
+.dial text{font:500 25px Alexandria,sans-serif;fill:var(--ink)}
+.dial small{font-size:14px;color:var(--soft);display:block}
+.dial.pick svg{filter:drop-shadow(0 0 10px var(--ice))}.dial.pick small{color:var(--ice)}
+.facts{list-style:none;border-top:1px solid #7df3ff66}
+.facts li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid #7df3ff2e;font-size:14px}
+.facts span{color:var(--soft)}.facts .pick bdi{color:var(--gold)}
+.sample{font-size:13px;color:var(--gold)}
+
+.said{display:grid;gap:8px}
+.said p{font-size:15px}.said .me{color:var(--soft)}.said .it{font-size:18px;line-height:1.5}
+.obj b{display:block;font-size:clamp(17px,1.75vw,26px);white-space:nowrap;font-weight:300;direction:ltr;text-align:right}
+.obj p{font-size:14px;color:var(--soft)}
+.ask{background:#06222ae6;border:1px solid var(--gold);padding:14px;display:grid;gap:10px;border-radius:4px;text-shadow:none}
+.ask h2{color:var(--ink);font-size:16px}.ask p{font-size:14px}.ask q{quotes:none;font-size:15px}
+.ask div{display:flex;gap:8px}.ask .go{background:var(--gold);color:#231300;border-color:var(--gold);flex:1;font-weight:600}
+
+.dock{position:absolute;bottom:18px;inset-inline:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding-inline:16px}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.tools button{min-width:76px;min-height:50px}
+form{display:flex;gap:8px;width:min(100%,560px)}
+form input{flex:1;min-height:46px;padding:0 14px;background:#02161bcc;border:1px solid #7df3ff66;border-radius:4px;font-size:16px}
+form input::placeholder{color:var(--soft)}
+#msg{position:absolute;top:88px;inset-inline:0;margin:auto;width:fit-content;max-width:min(90vw,560px);text-align:center;font-size:22px;font-weight:300;color:var(--ice)}
+#gate{position:absolute;inset:0;margin:auto;width:min(90vw,430px);height:fit-content;padding:22px;background:#041a20f2;border:1px solid var(--ice);border-radius:6px;display:grid;gap:14px;pointer-events:auto;text-shadow:none}
+#gate h2{font-size:22px;color:var(--ink)}#gate div{display:flex;flex-wrap:wrap;gap:8px}
+
+@media(max-width:860px){
+ .wing{width:auto;bottom:auto}
+ .r{top:92px;right:14px;left:14px;transform:none;gap:6px}.r .facts,.r h2{display:none}
+ .dials{grid-template-columns:repeat(4,1fr)}.dial text{font-size:28px}.dial small{font-size:13px}
+ .l{top:auto;bottom:196px;left:14px;right:14px;transform:none;gap:8px}.obj{display:none}
+ .top{inset-inline:14px}.clock b{font-size:26px}.live{flex-wrap:wrap;justify-content:flex-end;gap:4px 10px}
+ .tools{gap:6px}.tools button{min-width:0;min-height:44px;padding:4px 10px;font-size:14px}#msg{top:225px;font-size:18px}
+}
+@media(prefers-reduced-motion:reduce){.wing{transition:none}}
+</style>
+</head>
+<body>
+<video id="cam" autoplay playsinline muted aria-label="صورتك من الكاميرا"></video>
+<div class="shade"></div>
+<div id="pad" aria-label="مساحة التحكم في المجسم"></div>
+<canvas id="gl" aria-hidden="true"></canvas><canvas id="fx" aria-hidden="true"></canvas>
+
+<div class="hud" id="hud">
+  <header class="top">
+    <div class="clock"><b><bdi id="time"></bdi></b><span id="date"></span></div>
+    <div class="live off" id="live"><span><i></i><span id="camst">الكاميرا مقفولة</span></span><bdi id="fps"></bdi><button id="camoff" hidden>اقفل الكاميرا</button></div>
+  </header>
+  <p id="msg" role="status"></p>
+
+  <section class="wing r" aria-label="حالة الجهاز">
+    <h2>حالة الجهاز</h2><div class="dials" id="dials"></div>
+    <ul class="facts" id="facts"></ul>
+    <p class="sample" id="src" role="status">بقرا جهازك</p>
+  </section>
+
+  <section class="wing l" aria-label="المساعد">
+    <div class="obj" id="obj"><h2>المجسم</h2><b id="dim"></b><p id="how"></p></div>
+    <div class="said" aria-live="polite"><p class="me" id="me"></p><p class="it" id="it">أهلًا بيك. اقرص صوابعك في الهوا وحرّك المكعب.</p></div>
+    <div class="ask" id="ask" hidden><h2>أكتب ده في المفكرة؟</h2><q>اجتماع الفريق يوم الأحد الساعة 11.</q><p>الموافقة بالماوس أو اللمس بس، مش بالصوت ولا بالإيد.</p><div><button class="go" id="yes" data-solid>اكتب</button><button id="no">إلغاء</button></div></div>
+  </section>
+
+  <footer class="dock">
+    <div class="tools" id="tools"><button data-c="حرك" data-mode="move">تحريك</button><button data-c="الحجم" data-mode="size">الحجم</button><button data-c="الحواف" data-mode="edge">الحواف</button><button data-c="ثبت" id="bfreeze" aria-pressed="false">تثبيت</button><button data-c="لف" id="bspin" aria-pressed="false">لف</button><button data-c="مكعب">مكعب</button><button data-c="كرة">كرة</button><button data-c="نضف الشاشة" id="bbare" aria-pressed="false">إخفاء البيانات</button></div>
+    <form id="f"><button type="button" id="mic" aria-pressed="false">صوت</button><input id="q" autocomplete="off" aria-label="اكتب أمر" placeholder="مثلًا: دوّر الحواف، أو الحرارة كام؟"><button>نفّذ</button></form>
+  </footer>
+
+  <div id="gate" hidden><h2 id="gt">الكاميرا مش شغالة</h2><p id="gp"></p><div><button id="retry">شغّل الكاميرا</button><button id="skip">كمّل من غيرها</button></div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script type="module">
+const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)],clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const video=$('cam'),fx=$('fx'),g=fx.getContext('2d');
+let W,H,D;
+
+/* ---------- live PC readings from serve.py; null means unavailable, never guessed ---------- */
+const M=[['cpu','المعالج'],['ram','الرامات'],['disk','التخزين C'],['gpu','كارت الشاشة']].map(([id,n])=>({id,n,v:null}));
+let PC=null;
+$('dials').innerHTML=M.map(m=>`<div class="dial" data-k="${m.id}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50" fill="none" stroke="#7df3ff30" stroke-width="7" stroke-dasharray="2 4"/><circle class="a" cx="60" cy="60" r="50" fill="none" stroke="#7df3ff" stroke-width="7" stroke-dasharray="314" transform="rotate(-90 60 60)"/><circle cx="60" cy="60" r="40" fill="none" stroke="#7df3ff55"/><text x="60" y="69" text-anchor="middle" direction="ltr"></text></svg><small>${m.n}</small></div>`).join('');
+const gb=n=>(n<100?n.toFixed(1):Math.round(n))+' جيجا',rate=n=>n==null?'—':n<1?Math.round(n*1000)+' ك.بت':n.toFixed(1)+' م.بت';
+function showStats(){
+ const c=PC?.disks.find(d=>d.name==='C')||PC?.disks[0];[PC?.cpu,PC?.ram.percent,c?.percent,PC?.gpu].forEach((v,i)=>M[i].v=v??null);
+ M.forEach(m=>{const e=document.querySelector(`.dial[data-k=${m.id}]`);e.querySelector('.a').style.strokeDashoffset=314*(1-(m.v??0)/100);e.querySelector('text').textContent=m.v==null?'—':Math.round(m.v)+'%'});
+ const L=PC?[['ram2','الرامات المستخدمة',`${PC.ram.used.toFixed(1)} من ${gb(PC.ram.total)}`],...PC.disks.map(d=>['d'+d.name,'فاضل على '+d.name,gb(d.free)]),['net','الشبكة، تنزيل / رفع',rate(PC.net.down)+' / '+rate(PC.net.up)],...(PC.battery?[['bat','البطارية',PC.battery.percent+'%'+(PC.battery.charging?'، بتشحن':'')]]:[]),['heat','الحرارة','غير متاحة']]:[];
+ const old=document.querySelector('.facts .pick')?.dataset.k;$('facts').replaceChildren(...L.map(([k,a,b])=>{const li=document.createElement('li'),x=document.createElement('span'),y=document.createElement('bdi');li.dataset.k=k;x.textContent=a;y.textContent=b;li.append(x,y);if(k===old)li.className='pick';return li}))}
+async function stats(){try{const r=await fetch('/metrics',{cache:'no-store',signal:AbortSignal.timeout(4000)});if(!r.ok)throw 0;const d=await r.json();if(d.starting){PC=null;$('src').textContent='بقرا جهازك'}else{PC=d;$('src').textContent='قراءات حقيقية من جهازك'}}catch{PC=null;$('src').textContent='القراءات واقفة. شغّل serve.py'}showStats();setTimeout(stats,1500)}
+function clock(){const d=new Date();$('time').textContent=d.toLocaleTimeString('ar-EG-u-nu-latn',{hour:'numeric',minute:'2-digit'});$('date').textContent=d.toLocaleDateString('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'})}
+showStats();stats();clock();setInterval(clock,5000);
+let pickT;function pick(...k){all('.pick').forEach(e=>e.classList.remove('pick'));k.forEach(x=>document.querySelector(`[data-k=${x}]`)?.classList.add('pick'));clearTimeout(pickT);pickT=setTimeout(()=>all('.pick').forEach(e=>e.classList.remove('pick')),6000)}
+let msgT;function flash(t){$('msg').textContent=t;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').textContent='',2600)}
+
+/* ---------- 3D object: a box whose corners round up to a sphere in the shader ---------- */
+const O={x:0,y:0,s:1,r:.03,q:new THREE.Quaternion(),mode:'move',frozen:false,spin:false};
+let gl,scene,view,mesh,U;const goal=new THREE.Vector3();
+try{
+ gl=new THREE.WebGLRenderer({canvas:$('gl'),alpha:true,antialias:true});scene=new THREE.Scene();view=new THREE.PerspectiveCamera(32,1,10,9000);
+ U={r:{value:.03},glow:{value:0}};
+ const geo=new THREE.BoxGeometry(2,2,2,18,18,18);
+ const mat=side=>new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,side,
+  vertexShader:`uniform float r;varying vec3 o,n,e;void main(){o=position;vec3 i=clamp(position,-(1.-r),1.-r);vec3 d=normalize(position-i);vec4 p=modelViewMatrix*vec4(i+d*r,1.);n=normalize(normalMatrix*d);e=normalize(-p.xyz);gl_Position=projectionMatrix*p;}`,
+  fragmentShader:`uniform float r,glow;varying vec3 o,n,e;void main(){float f=abs(dot(normalize(n),normalize(e)));vec3 a=abs(abs(o)-(1.-r));vec3 w=fwidth(o)*1.1;vec3 onFace=step(vec3(.999),abs(o));float l=0.;for(int k=0;k<3;k++){if(onFace[k]<.5)l=max(l,1.-smoothstep(0.,w[k],a[k]));}float top=.5+.5*normalize(n).y;vec3 c=mix(vec3(.05,.55,.62),vec3(.49,.95,1.),top);c=mix(c,vec3(1.,.77,.42),glow);float al=.2+.55*pow(1.-f,2.)+.16*top;gl_FragColor=vec4(mix(c,vec3(1.),l*.85),clamp(al+l*.7,0.,1.));}`,
+  extensions:{derivatives:true}});
+ mesh=new THREE.Group();[THREE.BackSide,THREE.FrontSide].forEach((s,i)=>{const m=new THREE.Mesh(geo,mat(s));m.renderOrder=i;mesh.add(m)});scene.add(mesh);
+}catch(e){flash('المتصفح مش قادر يعرض 3D')}
+O.q.setFromEuler(new THREE.Euler(.45,.6,0));
+const unit=()=>Math.min(W,H)*.105;
+function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,1.25);fx.width=W*D;fx.height=H*D;if(gl){gl.setPixelRatio(D);gl.setSize(W,H,false);view.aspect=W/H;view.position.z=H/2/Math.tan(view.fov*Math.PI/360);view.far=view.position.z*3;view.updateProjectionMatrix()}}
+size();addEventListener('resize',size);O.x=W<860?0:-W*.13;O.y=W<860?-H*.02:H*.05;
+function info(){const mm=(48*O.s).toFixed(1);$('dim').textContent=`${mm} × ${mm} × ${mm} mm`;
+ $('how').textContent=O.frozen?'متثبت، الإيد مش هتحركه':{move:'اقرص وحرّك أو لف إيدك',size:'اقرص واسحب لفوق أو لتحت لتغيير الحجم',edge:`اقرص واسحب لتدوير الحواف، دلوقتي ${Math.round(O.r*100)}%`}[O.mode];
+ all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===O.mode&&!O.frozen));$('bfreeze').setAttribute('aria-pressed',O.frozen);$('bspin').setAttribute('aria-pressed',O.spin)}
+info();
+
+/* ---------- one drag logic for hands, mouse and touch ---------- */
+const drags=new Map();let pair=null;
+const begin=(id,x,y,q)=>{drags.set(id,{x0:x,y0:y,x,y,q0:q&&q.clone().invert(),q,ox:O.x,oy:O.y,oq:O.q.clone(),s:O.s,r:O.r});pair=null};
+function drag(id,x,y,q){const d=drags.get(id);if(!d||O.frozen)return;d.x=x;d.y=y;
+ if(drags.size>1){const [a,b]=[...drags.values()],l=Math.hypot(a.x-b.x,a.y-b.y);if(!pair)pair={l:Math.max(l,30),s:O.s};O.s=clamp(pair.s*l/pair.l,.3,3);return info()}
+ const up=(d.y0-y)/(H*.45);
+ if(O.mode==='size')O.s=clamp(d.s*Math.exp(up*1.2),.3,3);
+ else if(O.mode==='edge')O.r=clamp(d.r+up,.03,1);
+ else if(q){O.x=d.ox+x-d.x0;O.y=d.oy-(y-d.y0);O.q.copy(q).multiply(d.q0).multiply(d.oq)}
+ else{O.x=d.ox+x-d.x0;O.y=d.oy-(y-d.y0)}
+ info()}
+function end(id){drags.delete(id);pair=null;for(const [k,d] of drags)begin(k,d.x,d.y,d.q)}
+const pad=$('pad');
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);begin('p'+e.pointerId,e.clientX,e.clientY)};
+pad.onpointermove=e=>{if(!drags.has('p'+e.pointerId))return;if(e.shiftKey){O.q.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(e.movementY*.01,e.movementX*.01,0)));return}drag('p'+e.pointerId,e.clientX,e.clientY)};
+pad.onpointerup=pad.onpointercancel=e=>end('p'+e.pointerId);
+pad.addEventListener('wheel',e=>{if(O.frozen)return;O.s=clamp(O.s*Math.exp(-e.deltaY*.001),.3,3);info()},{passive:true});
+
+/* ---------- commands: buttons, typing and speech share this ---------- */
+let talk=false;
+function say(t){$('it').textContent=t;if(talk&&window.speechSynthesis){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-EG';speechSynthesis.speak(u)}}
+const val=k=>Math.round(M.find(m=>m.id===k).v)+'%',NO='مش قادر أقرا الجهاز دلوقتي. اتأكد إن serve.py شغال.';
+const C=[
+ [/حواف|زوايا|corner|edge|round/i,()=>{O.mode='edge';O.frozen=false;flash('تدوير الحواف');say('اقرص واسحب لفوق عشان تدوّر الحواف.')}],
+ [/حجم|كبر|صغر|size|scale/i,()=>{O.mode='size';O.frozen=false;flash('الحجم');say('اقرص واسحب لفوق أو لتحت.')}],
+ [/نض[ّ]?ف|اخفي|إخفاء|hide|clean/i,()=>{const b=$('hud').classList.toggle('bare');$('bbare').setAttribute('aria-pressed',b);flash(b?'الشاشة نضيفة':'البيانات رجعت')}],
+ [/ثبت|freeze/i,()=>{O.frozen=!O.frozen;O.spin=false;flash(O.frozen?'اتثبت':'اتفك');say(O.frozen?'ثبّت المجسم. إيدك مش هتحركه.':'تقدر تحركه تاني.')}],
+ [/^(?!.*(?:(^|\s)لف|spin)).*(مكعب|cube|box)/i,()=>{O.r=.03;O.s=1;O.frozen=false;O.mode='move';flash('مكعب جديد');say('مكعب 48 مللي جاهز.')}],
+ [/(^|\s)(ال)?كر[ةه]|sphere|ball/i,()=>{O.r=1;flash('كرة');say('بقى كرة.')}],
+ [/خلاص|وقف|تمام|done|stop/i,()=>{O.spin=false;O.mode='move';flash('تمام');say('تمام.')}],
+ [/(^|\s)لف|spin/i,()=>{O.spin=!O.spin;flash(O.spin?'بيلف':'وقف')}],
+ [/حرك|move|follow/i,()=>{O.mode='move';O.frozen=false;flash('تحريك');say('اقرص وحرّك إيدك، المجسم هيمشي ويلف معاها.')}],
+ [/حرار|سخن|heat|temp/i,()=>{pick('heat');say('الحرارة مش متاحة. Windows مش بيديني قراءة موثوقة، ومحتاجين برنامج مساعد.')}],
+ [/(^|\s)(ال)?رام|ذاكر|memory|\bram\b/i,()=>{pick('ram','ram2');say(PC?`الرامات ${val('ram')}، مستخدم ${PC.ram.used.toFixed(1)} من ${gb(PC.ram.total)}.`:NO)}],
+ [/تخزين|مساح|disk|storage/i,()=>{pick('disk',...(PC?.disks||[]).map(d=>'d'+d.name));say(PC?PC.disks.map(d=>`${d.name} فاضل ${gb(d.free)}`).join('، ')+'.':NO)}],
+ [/جهاز|حال[ةه]|status/i,()=>{pick('cpu','ram','disk','gpu');if(!PC)return say(NO);const bad=[M[0].v>90&&'المعالج مضغوط',M[1].v>90&&'الرامات قربت تخلص',PC.disks.some(d=>d.percent>90)&&'فيه قرص قرب يتملي'].filter(Boolean);say(`المعالج ${M[0].v==null?'مش متاح':val('cpu')}، والرامات ${val('ram')}. ${bad.length?bad.join('، '):'مفيش حاجة معدية الحد'}.`)}],
+ [/اكتب|افتح|مفكر|write|open/i,()=>{$('ask').hidden=false;$('hud').classList.remove('bare');$('bbare').setAttribute('aria-pressed',false);say('جهزت النص. راجعه ووافق عليه.')}]];
+function run(t,typed){t=t.replace(/[\u064B-\u0652]/g,'');if(typed)$('me').textContent=t;const c=C.find(c=>c[0].test(t));c?c[1]():say('مافهمتش الأمر، ومفيش حاجة اتغيرت.');info()}
+$('tools').onclick=e=>{const c=e.target.dataset.c;if(c)run(c)};
+$('f').onsubmit=e=>{e.preventDefault();const t=$('q').value.trim();$('q').value='';if(t)run(t,true)};
+$('no').onclick=()=>{$('ask').hidden=true;say('لغيت الكتابة.')};
+$('yes').onclick=()=>{$('ask').hidden=true;say('ده نموذج، فمفيش حاجة اتكتبت فعلًا على جهازك.')};
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec;
+function mic(on){talk=on;$('mic').setAttribute('aria-pressed',on);if(!on){rec?.stop();window.speechSynthesis?.cancel();return}
+ rec=new SR();rec.lang='ar-EG';rec.continuous=true;rec.onresult=e=>{if(!window.speechSynthesis?.speaking)run(e.results[e.results.length-1][0].transcript,true)};
+ rec.onerror=e=>{if(e.error==='no-speech')return;mic(false);say('الصوت مش متاح هنا. اكتب الأمر بدل ما تقوله.')};
+ rec.onend=()=>{if(talk)try{rec.start()}catch{}};try{rec.start();flash('سامعك')}catch{mic(false)}}
+$('mic').onclick=()=>{if(!SR)return say('المتصفح ده مش بيدعم الأوامر الصوتية. جرّب Chrome.');mic(!talk)};
+$('mic').title='الصوت بيعدي على خدمة المتصفح';
+
+/* ---------- camera and tracking ---------- */
+let hands=[],worker,ready=false,busy=false,face={x:0,y:0,h:0,a:0},stream,lastT=-1,loading=false;
+const LIB='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',MOD='https://storage.googleapis.com/mediapipe-models/';
+async function bytes(u,show){const r=await fetch(u);if(!r.ok)throw Error(r.status);const n=+r.headers.get('content-length')||0,rd=r.body.getReader(),a=[];let k=0;for(;;){const {done,value}=await rd.read();if(done)break;a.push(value);k+=value.length;if(show)$('msg').textContent=`بحمّل تتبع الإيد ${n?Math.round(k/n*100)+'%':(k/1e6).toFixed(1)+' ميجا'}`}const o=new Uint8Array(k);let p=0;for(const c of a){o.set(c,p);p+=c.length}return o}
+// Tracking runs in a worker so a slow detector never freezes the picture.
+const WORK=`let H,F,n=0;onmessage=async({data:d})=>{try{
+ if(d.init){const v=await import(d.lib+'/vision_bundle.mjs'),fs=await v.FilesetResolver.forVisionTasks(d.lib+'/wasm'),o=b=>({baseOptions:{modelAssetBuffer:b,delegate:'CPU'},runningMode:'VIDEO'});
+  H=await v.HandLandmarker.createFromOptions(fs,{...o(d.hand),numHands:2});F=await v.FaceDetector.createFromOptions(fs,o(d.face));return postMessage({ready:true})}
+ const h=H.detectForVideo(d.img,d.t),m={hands:{landmarks:h.landmarks,worldLandmarks:h.worldLandmarks}};
+ if(n++%4===0){const b=F.detectForVideo(d.img,d.t).detections[0]?.boundingBox;m.face=b?{x:b.originX/d.img.width,y:b.originY/d.img.height,w:b.width/d.img.width,h:b.height/d.img.height}:null}
+ d.img.close();postMessage(m)}catch(e){postMessage({error:String(e)})}}`;
+async function track(){if(worker||loading)return;loading=true;try{
+ const [hand,fc]=await Promise.all([bytes(MOD+'hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',true),bytes(MOD+'face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite')]);
+ $('msg').textContent='بجهّز تتبع الإيد';
+ worker=new Worker(URL.createObjectURL(new Blob([WORK],{type:'text/javascript'})));
+ worker.onmessage=({data:m})=>{if(m.ready){ready=true;return flash('ارفع إيدك قدام الكاميرا')}if(m.error)return lost(m.error);busy=false;if(!stream)return;tn++;readHands(m.hands);if('face' in m)readFace(m.face)};
+ worker.onerror=e=>lost(e.message);
+ worker.postMessage({init:1,lib:LIB,hand,face:fc})}catch(e){lost(e)}loading=false}
+function lost(e){console.error(e);worker?.terminate();worker=null;ready=busy=false;hands.forEach(h=>end(h.id));hands=[];face.a=0;flash('تتبع الإيد مش شغال. الماوس شغال.')}
+async function feed(){busy=true;try{const w=640,img=await createImageBitmap(video,{resizeWidth:w,resizeHeight:Math.round(w*video.videoHeight/video.videoWidth)});worker.postMessage({img,t:performance.now()},[img])}catch{busy=false}}
+function gate(t,p){$('gt').textContent=t;$('gp').textContent=p;$('gate').hidden=false}
+async function use(s){stream=s;video.srcObject=s;await video.play();$('gate').hidden=true;$('live').classList.remove('off');$('camst').textContent='الكاميرا شغالة على جهازك بس';$('camoff').hidden=false;track()}
+async function open(){try{if(!navigator.mediaDevices)throw{name:'none'};await use(await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},facingMode:'user'},audio:false}))}
+ catch(e){gate('الكاميرا مش شغالة',e.name==='NotAllowedError'?'المتصفح منع الكاميرا. اسمح بيها من علامة القفل جنب العنوان، وبعدها جرّب تاني.':e.name==='NotFoundError'?'مش لاقي كاميرا متوصلة بالجهاز.':e.name==='NotReadableError'?'فيه برنامج تاني مستخدم الكاميرا. اقفله وجرّب تاني.':'افتح الصفحة من localhost في Chrome أو Edge.')}}
+function close(){stream?.getTracks().forEach(t=>t.stop());video.srcObject=null;stream=null;hands.forEach(h=>end(h.id));hands=[];face.a=0;$('live').classList.add('off');$('camst').textContent='الكاميرا مقفولة';$('camoff').hidden=true}
+$('camoff').onclick=close;$('retry').onclick=()=>open();$('skip').onclick=()=>{$('gate').hidden=true;flash('حرّك المكعب بالماوس')};
+window.hudUse=use; // lets a test feed a recorded stream
+
+const toScreen=(p)=>{const s=Math.max(W/video.videoWidth,H/video.videoHeight),w=video.videoWidth*s,h=video.videoHeight*s;return{x:W-(p.x*w+(W-w)/2),y:p.y*h+(H-h)/2}};
+function palm(w){const v=i=>new THREE.Vector3(-w[i].x,-w[i].y,-w[i].z),o=v(0),y=v(9).sub(o).normalize(),x=v(5).sub(v(17)).normalize(),z=x.clone().cross(y).normalize();x.copy(y).cross(z).normalize();return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))}
+let nid=0;
+function readHands(res){const seen=[];
+ (res.landmarks||[]).forEach((lm,i)=>{const pts=lm.map(toScreen),c=pts[9];
+  let h=hands.filter(h=>!seen.includes(h)).sort((a,b)=>Math.hypot(a.pts[9].x-c.x,a.pts[9].y-c.y)-Math.hypot(b.pts[9].x-c.x,b.pts[9].y-c.y))[0];
+  if(!h||Math.hypot(h.pts[9].x-c.x,h.pts[9].y-c.y)>W*.25)h={id:'h'+nid++,pts,show:pts,pin:false};
+  // smooth more when still, less when moving fast
+  h.pts=pts.map((p,k)=>{const o=h.pts[k],a=clamp(Math.hypot(p.x-o.x,p.y-o.y)/30,.28,.9);return{x:mix(o.x,p.x,a),y:mix(o.y,p.y,a)}});
+  const q=palm(res.worldLandmarks[i]);h.q=h.q?h.q.slerp(q,.4):q;h.seen=performance.now();
+  const P=h.pts,dist=(a,b)=>Math.hypot(P[a].x-P[b].x,P[a].y-P[b].y),ratio=dist(4,8)/Math.max(dist(5,17),dist(0,9)*.6,1),x=(P[4].x+P[8].x)/2,y=(P[4].y+P[8].y)/2;h.at={x,y};
+  if(!h.pin&&ratio<.32){h.pin=true;const el=document.elementFromPoint(x,y),b=el?.closest?.('button');
+   if(b){if(b.hasAttribute('data-solid'))say('الموافقة بالماوس أو اللمس بس.');else b.click()}else begin(h.id,x,y,h.q)}
+  else if(h.pin&&ratio>.5){h.pin=false;end(h.id)}
+  else if(h.pin)drag(h.id,x,y,h.q);
+  seen.push(h)});
+ hands.forEach(h=>{if(seen.includes(h))return;if(performance.now()-h.seen<220)seen.push(h);else end(h.id)});hands=seen;
+ all('button.near').forEach(b=>b.classList.remove('near'));hands.forEach(h=>h.at&&document.elementFromPoint(h.at.x,h.at.y)?.closest?.('button')?.classList.add('near'))}
+function readFace(b){if(!b){face.a=Math.max(0,face.a-.35);return}
+ const c=toScreen({x:b.x+b.w/2,y:b.y+b.h*.4}),h=b.h*video.videoHeight*Math.max(W/video.videoWidth,H/video.videoHeight),k=face.a?.5:1;
+ face.x=mix(face.x,c.x,k);face.y=mix(face.y,c.y,k);face.h=mix(face.h,h,k);face.a=Math.min(1,face.a+.4);
+ const s=document.documentElement.style;s.setProperty('--px',clamp((face.x-W/2)*.06,-30,30)+'px');s.setProperty('--py',clamp((face.y-H/2)*.06,-20,20)+'px')}
+
+/* ---------- drawing ---------- */
+const ring={};let ft=0,fn=0,tn=0;
+const BONES=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
+const arc=(x,y,r,a,b,w,c)=>{g.beginPath();g.arc(x,y,r,a,b);g.lineWidth=w;g.strokeStyle=c;g.stroke()};
+function paint(t){g.setTransform(D,0,0,D,0,0);g.clearRect(0,0,W,H);const s=calm?0:t/1000;
+ if(face.a>0&&!$('hud').classList.contains('bare')){ring.x=mix(ring.x||face.x,face.x,.12);ring.y=mix(ring.y||face.y,face.y,.12);ring.h=mix(ring.h||face.h,face.h,.12);const {x,y}=ring,r=clamp(ring.h*1.02,90,H*.4);g.globalAlpha=face.a*.85;
+  arc(x,y,r,s*.25,s*.25+1.1,2,'#7df3ff');arc(x,y,r,s*.25+Math.PI,s*.25+Math.PI+1.1,2,'#7df3ff');
+  M.slice(0,3).forEach((m,i)=>{const a=-Math.PI/2+i*2.0944+.1,l=1.85,R=r+13;arc(x,y,R,a,a+l,5,'#7df3ff2e');arc(x,y,R,a,a+l*(m.v??0)/100,5,i===2?'#ffc46b':'#7df3ff')});
+  g.beginPath();for(let i=0;i<72;i++){const a=i/72*Math.PI*2-s*.08,q=r+24,e=q+(i%6?5:11);g.moveTo(x+Math.cos(a)*q,y+Math.sin(a)*q);g.lineTo(x+Math.cos(a)*e,y+Math.sin(a)*e)}g.lineWidth=1.3;g.strokeStyle='#7df3ff99';g.stroke();g.globalAlpha=1}
+ for(const h of hands){const P=h.show=h.show.map((p,i)=>({x:mix(p.x,h.pts[i].x,.45),y:mix(p.y,h.pts[i].y,.45)}));g.lineJoin='round';for(const [w,c] of [[7,'#7df3ff33'],[2,'#7df3ff']]){g.beginPath();BONES.forEach(b=>b.forEach((k,i)=>i?g.lineTo(P[k].x,P[k].y):g.moveTo(P[k].x,P[k].y)));g.lineWidth=w;g.strokeStyle=c;g.stroke()}
+  g.fillStyle='#fff';P.forEach(p=>{g.beginPath();g.arc(p.x,p.y,3,0,7);g.fill()});
+  if(h.at)arc(h.at.x,h.at.y,h.pin?13:22,0,7,h.pin?4:1.5,h.pin?'#ffc46b':'#7df3ffaa');
+  if(drags.has(h.id)&&!O.frozen){g.setLineDash([4,6]);g.beginPath();g.moveTo(h.at.x,h.at.y);g.lineTo(W/2+O.x,H/2-O.y);g.lineWidth=1.2;g.strokeStyle='#ffc46b';g.stroke();g.setLineDash([])}}
+ const oy=H/2-O.y+unit()*O.s*1.75+18;g.font='500 14px Alexandria,sans-serif';g.textAlign='center';g.direction='ltr';const lab=O.mode==='edge'?`${Math.round(O.r*100)}%`:`${(48*O.s).toFixed(1)} mm`;g.fillStyle='#02161bcc';g.fillRect(W/2+O.x-40,oy-16,80,23);g.fillStyle='#7df3ff';g.fillText(lab,W/2+O.x,oy)}
+
+function tick(t){requestAnimationFrame(tick);
+ fn++;if(ready&&!busy&&stream&&video.videoWidth&&video.currentTime!==lastT){lastT=video.currentTime;feed()}
+ if(t-ft>1000){const k=1000/(t-ft);$('fps').textContent=stream?`عرض ${Math.round(fn*k)} · تتبع ${Math.round(tn*k)} في الثانية`:'';ft=t;fn=tn=0}
+ if(gl){if(O.spin&&!drags.size)O.q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),.015));
+  O.x=clamp(O.x,-W*.48,W*.48);O.y=clamp(O.y,-H*.46,H*.46);mesh.position.lerp(goal.set(O.x,O.y,0),.4);mesh.quaternion.slerp(O.q,.5);mesh.scale.setScalar(unit()*O.s);U.r.value=mix(U.r.value,O.r,.25);U.glow.value=mix(U.glow.value,drags.size&&!O.frozen?.45:0,.2);gl.render(scene,view)}
+ paint(t)}
+requestAnimationFrame(tick);
+if(!new URLSearchParams(location.search).has('nocam'))open();
+window.hudState=()=>({O:{x:O.x,y:O.y,s:O.s,r:O.r,mode:O.mode,frozen:O.frozen},hands:hands.map(h=>({pin:h.pin,at:h.at})),face:face.a,ready});
+</script>
+</body>
+</html>

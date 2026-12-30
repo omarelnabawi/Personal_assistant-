@@ -2,6 +2,27 @@
 
 **Last updated:** 2026-10-26 (feature final polish complete; T041/T068 remain blocked)
 
+> **Update 2026-12-26: Jarvis screen and PC readings (017).** On the same branch.
+> - `/` is the new screen (`src/web/index.html`, `js/`). The old chat page was removed on 2026-12-27.
+> - `src/metrics/`, `GET /metrics` and the `get_system_status` tool give live Windows readings.
+> - Browser libraries are bundled in `src/web/vendor/` (15 MB, hashes tested).
+> - Page logic tests need Node; they are skipped locally without it and required in CI.
+> - The owner accepted the screen and hand control on 2026-12-27. Evidence: `specs/017-jarvis-ui/tasks.md`. Next in the roadmap: 004.
+
+> **Update 2026-12-26: CI (part of 002) and native Windows (016).** On branch
+> `claude/project-development-plan-8fa0e2`.
+> - `.github/workflows/ci.yml` runs tests on Linux and Windows, compile and lint. It has not run on
+>   GitHub yet. Making the checks required on `main` is an owner setting on GitHub.
+> - File operations run natively on Windows through `src/file_ops/windows_fs.py`, anchored to open
+>   directory handles; links and junctions are refused. Linux keeps the same `os` calls (`fs.py`).
+> - Full suite: Windows 229 run, 2 skipped (no symlink rights on this account); WSL 229 run, 11 skipped
+>   (Windows-only tests). The real assistant was run on Windows with live models: chat, confirmed
+>   create and delete, and opening File Explorer.
+> - In a `pywebview` window camera and microphone work; browser speech recognition fails with a
+>   `network` error, so server-side voice (004) must precede the Windows app (019).
+> - Open: Playwright acceptance (T041) and voice checklist (T068). Next was 017, see below.
+> - Seen once in the live run: the model answered an Arabic request in Chinese.
+
 **Purpose:** Durable handoff so a new session can continue safely without re-discovering state or destroying pre-existing work.
 
 **Important:** Feature `001-secure-file-operations` is implemented incrementally on the existing dirty worktree. Nothing was committed, pushed, reset, stashed, reverted, or switched. Pre-existing user changes remain untouched and are not attributed to this feature. The final T067 full-suite gate was executed and observed green: **163/163 tests passed** on 2026-10-26 (feature suite **119/119**; earlier 2026-10-22 evidence recorded 117/161/33 before the T069/T060/T061 test additions; IT-01 regression module **7/7**, T063 modules **33/33** are unchanged). T069, T060, T061, T067, T071, and T072 are complete with observed evidence; T041/T068 remain blocked on browser/voice acceptance. Use the explicit project interpreter `/home/omarelnabawi/miniconda3/envs/ai_agent/bin/python`; the shell default `python` is a different environment without the dependencies. See `docs/audit/session-checkpoint.md` §17 for re-integration and the owner follow-up.

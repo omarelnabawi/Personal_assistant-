@@ -87,7 +87,14 @@ Personal_assistant-/
 │   │
 │   ├── tools/
 │   │   ├── search_tools.py      # tavily_search
-│   │   └── device_control.py    # whitelisted app launch + data/ file read
+│   │   ├── device_control.py    # whitelisted app launch (Windows and WSL)
+│   │   └── system_status.py     # read-only answers about this PC
+│   │
+│   ├── metrics/                 # live PC readings (Windows), nothing stored
+│   │
+│   ├── file_ops/                # confirmed file operations inside data/assistant_files
+│   │   ├── fs.py                # link-safe file primitives (Linux)
+│   │   └── windows_fs.py        # the same guarantees through the Windows native API
 │   │
 │   ├── voice/
 │   │   ├── STT.py               # record → Groq Whisper transcript
@@ -98,7 +105,8 @@ Personal_assistant-/
 │   │   ├── config.py            # Pydantic BaseSettings and env parser
 │   │   └── logger.py            # central logger
 │   │
-│   ├── web/                     # browser UI (text chat, Web-Speech voice)
+│   ├── web/                     # Jarvis screen: camera, hands, readings, chat
+│   │   └── vendor/              # bundled browser libraries (work offline)
 │   ├── data/                    # git-ignored runtime data
 │   │   ├── local_user.json      # this installation's user_id
 │   │   ├── users/
@@ -108,10 +116,13 @@ Personal_assistant-/
 │   ├── .env                     # Environment keys (Git-ignored)
 │   ├── .env.example             # Example configuration template
 │   ├── app.py                   # CLI entry point (text + optional voice)
-│   ├── server.py                # FastAPI entry point (/chat, /new_chat + web UI)
+│   ├── server.py                # FastAPI entry point (/chat, /new_chat, /metrics + web UI)
 │   └── requirements.txt         # Project dependencies
 │
 ├── tests/                       # unittest suite (run: python -m unittest discover -s tests)
+├── scripts/smoke_live.py        # opt-in live check of the search key
+├── .github/workflows/ci.yml     # tests (Linux + Windows), compile and lint on every PR
+├── requirements-dev.txt         # runtime dependencies + linter
 ├── docs/                        # audit / design notes
 ├── .gitignore
 ├── LICENSE
@@ -187,9 +198,9 @@ python3.13 -m venv personal_assistant
 source personal_assistant/bin/activate
 ```
 
-**Windows (PowerShell / CMD):**
+**Windows (PowerShell / CMD):** runs natively, WSL is not needed. Install Python 3.13 first.
 ```dos
-python -m venv personal_assistant
+py -3.13 -m venv personal_assistant
 personal_assistant\Scripts\activate
 ```
 
@@ -248,11 +259,37 @@ uvicorn server:app --host 127.0.0.1 --port 8000 --no-access-log
 
 Then open `http://127.0.0.1:8000`. The UI exposes `/chat` and `/new_chat`; `new_chat` saves long-term memory and starts a fresh session. There is **no authentication** — keep the host bound to localhost unless you add auth. Access logging is disabled because confirmation tokens are carried in request paths; reverse-proxy and infrastructure logs are outside this application's control.
 
+The page is the **Jarvis screen**:
+
+- **Assistant:** type or speak. File changes show a confirmation card that only a real click, touch or key
+  press can approve; hands and voice cannot.
+- **PC readings (Windows):** processor, memory, disks, network, battery and graphics load. Ask "الهارد فاضل
+  فيه كام؟" and the assistant answers from them; only then are they sent to the model provider. Alert
+  limits are under **الإعدادات**.
+- **Camera and hands (optional):** pinch to hold the 3D object, move it, and use two hands to scale it.
+  Pictures are processed inside the page and never sent, not even to the local server. Without a camera use
+  the mouse, or the keyboard: arrows move, Shift+arrows rotate, `+`/`-` scale, `[`/`]` round the edges.
+- **Object commands:** for example "كبّر المكعب", "دوّر الحواف" or "make it a sphere".
+
+Voice input uses the browser's own speech service (Chrome or Edge), which needs the internet.
+
 ### Tests
 
 ```bash
+pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
+python -m compileall -q src tests scripts
+ruff check .
 ```
+
+The tests need a `src/.env`; the placeholder values from `.env.example` are enough, because no test
+calls a real provider. GitHub Actions runs the same checks on every pull request to `main`, with the
+tests on both Linux and Windows. The page logic test needs Node and is skipped without it. On Windows, two symlink tests are skipped unless Developer Mode is on.
+
+`ruff.toml` lists the violations that existed when linting was added. Remove entries as files are
+cleaned; do not add new ones.
+
+To check the real Tavily key (one live request, never part of CI): `python scripts/smoke_live.py`.
 
 ---
 
